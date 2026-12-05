@@ -127,25 +127,70 @@ const missionTranslations = {
 
 const operatorNames = [
   "Apollon", "Batya", "Boris", "Capisce", "Charon", "Chen li", "David", "Diana",
-  "Dmitry", "Dutch", "Hawk", "Jason", "JB", "Kirin", "Klaus", "Lens", "Mcmean",
-  "Mia", "Miro", "Mishka", "Moses", "Owen", "Phoenix", "Ray", "Rick", "Rookie",
-  "Shi", "Snek", "Spencer", "Syndrome", "Thor", "Travis", "Valera", "Varg",
-  "Victor", "Whisper", "Zloy"
+  "Dmitry", "Dutch", "Ferry", "Hawk", "Jason", "JB", "Joe", "Kirin", "Klaus",
+  "Kreig", "Lazarus", "Lens", "Mcmean", "Mechari", "Mia", "Miro", "Mishka", "Moses",
+  "Owen", "Phoenix", "Ray", "Rick", "Rookie", "Shi", "Snek", "Spencer",
+  "Syndrome", "Thor", "Travis", "Valera", "Varg", "Victor", "Whisper", "Wolf",
+  "Zloy"
 ];
 
 const operatorOverrides = {
-  "Chen li": { ru: "Чэнь Ли", ko: "첸 리", ja: "チェン・リー", "zh-CN": "陈立", "zh-TW": "陳立", ar: "تشين لي", uk: "Чень Лі" },
-  "Dmitry": { ru: "Дмитрий", uk: "Дмитро", ar: "دميتري" },
-  "Mishka": { ru: "Мишка", uk: "Мішка", ar: "ميشكا" },
-  "Moses": { ru: "Моисей", fr: "Moïse", es: "Moisés", "pt-PT": "Moisés", "pt-BR": "Moisés", ar: "موسى", uk: "Мойсей" },
-  "Rookie": { ru: "Новичок", fr: "Recrue", pl: "Rekrut", ko: "루키", de: "Neuling", it: "Recluta", es: "Novato", "pt-PT": "Recruta", "pt-BR": "Recruta", th: "มือใหม่", ja: "ルーキー", tr: "Çaylak", "zh-CN": "新兵", "zh-TW": "新兵", ms: "Rekrut", ar: "مبتدئ", id: "Pemula", uk: "Новачок" },
-  "Whisper": { ru: "Шепот", fr: "Murmure", pl: "Szept", ko: "위스퍼", de: "Flüstern", it: "Sussurro", es: "Susurro", "pt-PT": "Sussurro", "pt-BR": "Sussurro", th: "กระซิบ", ja: "ウィスパー", tr: "Fısıltı", "zh-CN": "低语", "zh-TW": "低語", ms: "Bisikan", ar: "همس", id: "Bisikan", uk: "Шепіт" },
-  "Zloy": { ru: "Злой", uk: "Злий", ar: "زلوي" }
+  "Apollon": { ru: "АПОЛЛОН" },
+  "Batya": { ru: "БАТЯ" },
+  "Boris": { ru: "БОРИС" },
+  "Capisce": { ru: "ДЕРЗКИЙ" },
+  "Charon": { ru: "ХАРОН" },
+  "Chen li": { ru: "ЧЕН ЛИ", ko: "첸 리", ja: "チェン・リー", "zh-CN": "陈立", "zh-TW": "陳立", ar: "تشين لي", uk: "Чень Лі" },
+  "David": { ru: "ДЭВИД" },
+  "Diana": { ru: "ДИАНА" },
+  "Dmitry": { ru: "ДМИТРИЙ", uk: "Дмитро", ar: "دميتري" },
+  "Dutch": { ru: "ДАТЧ" },
+  "Ferry": { ru: "ФЕРРИ" },
+  "Hawk": { ru: "ЯСТРЕБ" },
+  "Jason": { ru: "ДЖЕЙСОН" },
+  "JB": { ru: "ДЖЕЙ БИ" },
+  "Joe": { ru: "ДЖО" },
+  "Kirin": { ru: "КИРИН" },
+  "Klaus": { ru: "КЛАУС" },
+  "Kreig": { ru: "КРЕЙГ" },
+  "Lazarus": { ru: "ЛАЗАРЬ" },
+  "Lens": { ru: "ЛЕНС" },
+  "Mcmean": { ru: "МАКМИН" },
+  "Mechari": { ru: "МЕХАРИ" },
+  "Mia": { ru: "МИЯ" },
+  "Miro": { ru: "МИРО" },
+  "Mishka": { ru: "МИШКА", uk: "Мішка", ar: "ميشكا" },
+  "Moses": { ru: "МОИСЕЙ", fr: "Moïse", es: "Moisés", "pt-PT": "Moisés", "pt-BR": "Moisés", ar: "موسى", uk: "Мойсей" },
+  "Owen": { ru: "ОУЭН" },
+  "Phoenix": { ru: "ФЕНИКС" },
+  "Ray": { ru: "РЭЙ" },
+  "Rick": { ru: "РИК" },
+  "Rookie": { ru: "НОВОБРАНЕЦ", fr: "Recrue", pl: "Rekrut", ko: "루키", de: "Neuling", it: "Recluta", es: "Novato", "pt-PT": "Recruta", "pt-BR": "Recruta", th: "มือใหม่", ja: "ルーキー", tr: "Çaylak", "zh-CN": "新兵", "zh-TW": "新兵", ms: "Rekrut", ar: "مبتدئ", id: "Pemula", uk: "Новачок" },
+  "Shi": { ru: "ШИ" },
+  "Snek": { ru: "ЧЕК" },
+  "Spencer": { ru: "СПЕНСЕР" },
+  "Syndrome": { ru: "СИНДРОМ" },
+  "Thor": { ru: "ТОР" },
+  "Travis": { ru: "ТРЭВИС" },
+  "Valera": { ru: "ВАЛЕРА" },
+  "Varg": { ru: "ВАРГ" },
+  "Victor": { ru: "ВИКТОР" },
+  "Whisper": { ru: "ВИСПЕР", fr: "Murmure", pl: "Szept", ko: "위스퍼", de: "Flüstern", it: "Sussurro", es: "Susurro", "pt-PT": "Sussurro", "pt-BR": "Sussurro", th: "กระซิบ", ja: "ウィスパー", tr: "Fısıltı", "zh-CN": "低语", "zh-TW": "低語", ms: "Bisikan", ar: "همس", id: "Bisikan", uk: "Шепіт" },
+  "Wolf": { ru: "ВУЛЬФ" },
+  "Zloy": { ru: "ЗЛОЙ", uk: "Злий", ar: "زلوي" }
 };
 
 const operatorTranslations = Object.fromEntries(
   operatorNames.map(name => [name, { en: name, ...(operatorOverrides[name] || {}) }])
 );
+
+const operatorGroupTranslations = {
+  "Outlaw": { en: "Outlaw", ru: "Бандиты" },
+  "Military": { en: "Military", ru: "Военные" },
+  "Guerilla": { en: "Guerilla", ru: "Повстанцы" },
+  "Special Ops": { en: "Special Ops", ru: "Спецназ" },
+  "Other operators": { en: "Other operators", ru: "Прочие оперативники" }
+};
 
 const uiTranslations = {
   title: {
@@ -221,6 +266,10 @@ function translateOperator(name, language) {
   return translateFrom(operatorTranslations, name, language);
 }
 
+function translateOperatorGroup(name, language) {
+  return translateFrom(operatorGroupTranslations, name, language);
+}
+
 function translateUi(key, language) {
   return translateFrom(uiTranslations, key, language);
 }
@@ -229,6 +278,7 @@ module.exports = {
   languages,
   translateMission,
   translateOperator,
+  translateOperatorGroup,
   translateUi,
   normalizeLanguage
 };
