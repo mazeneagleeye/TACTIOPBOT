@@ -167,7 +167,7 @@ const operatorOverrides = {
   "Rick": { ru: "РИК" },
   "Rookie": { ru: "НОВОБРАНЕЦ", fr: "Recrue", pl: "Rekrut", ko: "루키", de: "Neuling", it: "Recluta", es: "Novato", "pt-PT": "Recruta", "pt-BR": "Recruta", th: "มือใหม่", ja: "ルーキー", tr: "Çaylak", "zh-CN": "新兵", "zh-TW": "新兵", ms: "Rekrut", ar: "مبتدئ", id: "Pemula", uk: "Новачок" },
   "Shi": { ru: "ШИ" },
-  "Snek": { ru: "ЧЕК" },
+  "Snek": { ru: "СНЕК" },
   "Spencer": { ru: "СПЕНСЕР" },
   "Syndrome": { ru: "СИНДРОМ" },
   "Thor": { ru: "ТОР" },
