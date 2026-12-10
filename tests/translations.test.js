@@ -15,3 +15,10 @@ test("preserves English and other locale behavior for uppercase operator names",
   assert.equal(translateOperator("CHEN LI", "fr"), "CHEN LI");
   assert.equal(translateOperator("MCMEAN", "fr"), "MCMEAN");
 });
+
+test("translates Craig to the Russian name while preserving its English spelling", () => {
+  assert.equal(translateOperator("Craig", "ru"), "КРЕЙГ");
+  assert.equal(translateOperator("CRAIG", "ru"), "КРЕЙГ");
+  assert.equal(translateOperator("Craig", "en"), "Craig");
+  assert.equal(translateOperator("Craig", "fr"), "Craig");
+});
