@@ -263,6 +263,12 @@ function translateMission(name, language) {
 }
 
 function translateOperator(name, language) {
+  if (normalizeLanguage(language) === "ru" && typeof name === "string") {
+    const canonicalName = operatorNames.find(
+      operatorName => operatorName.toLowerCase() === name.toLowerCase()
+    );
+    if (canonicalName) return translateFrom(operatorTranslations, canonicalName, language);
+  }
   return translateFrom(operatorTranslations, name, language);
 }
 
