@@ -21,5 +21,6 @@ RUN npm ci
 COPY . .
 
 ENV NODE_ENV=production
+ENV SEASONAL_AVATAR_STATE_PATH=/tmp/seasonal-avatar-state.json
 
 CMD ["npm", "start"]

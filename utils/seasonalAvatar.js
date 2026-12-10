@@ -19,7 +19,11 @@ const ASSET_PATHS = Object.freeze(Object.fromEntries(
     path.resolve(__dirname, "..", "assets_2", fileName),
   ])
 ));
-const STATE_PATH = path.resolve(__dirname, "..", "data", "seasonal-avatar-state.json");
+const STATE_PATH = process.env.SEASONAL_AVATAR_STATE_PATH
+  ? path.resolve(process.env.SEASONAL_AVATAR_STATE_PATH)
+  : process.env.NODE_ENV === "production"
+    ? path.resolve("/tmp", "seasonal-avatar-state.json")
+    : path.resolve(__dirname, "..", "data", "seasonal-avatar-state.json");
 
 let schedulerInterval = null;
 let activeCheck = null;
