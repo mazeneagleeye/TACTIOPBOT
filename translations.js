@@ -126,7 +126,7 @@ const missionTranslations = {
 };
 
 const operatorNames = [
-  "Apollon", "Batya", "Boris", "Capisce", "Charon", "Chen li", "David", "Diana",
+  "Apollon", "Batya", "Boris", "Capisce", "Charon", "Chen li", "Craig", "David", "Diana",
   "Dmitry", "Dutch", "Ferry", "Hawk", "Jason", "JB", "Joe", "Kirin", "Klaus",
   "Kreig", "Lazarus", "Lens", "Mcmean", "Mechari", "Mia", "Miro", "Mishka", "Moses",
   "Owen", "Phoenix", "Ray", "Rick", "Rookie", "Shi", "Snek", "Spencer",
@@ -141,6 +141,7 @@ const operatorOverrides = {
   "Capisce": { ru: "ДЕРЗКИЙ" },
   "Charon": { ru: "ХАРОН" },
   "Chen li": { ru: "ЧЕН ЛИ", ko: "첸 리", ja: "チェン・リー", "zh-CN": "陈立", "zh-TW": "陳立", ar: "تشين لي", uk: "Чень Лі" },
+  "Craig": { ru: "КРЕЙГ" },
   "David": { ru: "ДЭВИД" },
   "Diana": { ru: "ДИАНА" },
   "Dmitry": { ru: "ДМИТРИЙ", uk: "Дмитро", ar: "دميتري" },
@@ -266,7 +267,7 @@ function translateOperator(name, language) {
   if (normalizeLanguage(language) === "ru" && typeof name === "string") {
     const canonicalName = operatorNames.find(
       operatorName => operatorName.toLowerCase() === name.toLowerCase()
-    ) || (name.toLowerCase() === "craig" ? "Kreig" : null);
+    );
     if (canonicalName) return translateFrom(operatorTranslations, canonicalName, language);
   }
   return translateFrom(operatorTranslations, name, language);
