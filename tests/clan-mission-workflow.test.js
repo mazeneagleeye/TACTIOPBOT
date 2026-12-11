@@ -54,7 +54,8 @@ const localizedWorkflowKeys = [
   "missionDone", "reassignPrompt", "selectOperator", "selectDestination", "assignmentReview",
   "confirm", "cancel", "assignAnother", "completeSuccess", "cancelSuccess", "missionInProgress",
   "notAllowed", "workflowExpired", "invalidAssignment", "noOperatorsToReassign", "missionCompleted",
-  "refreshFailed", "workflowUnavailable", "previousPage", "nextPage", "noFutureMissions"
+  "refreshFailed", "workflowUnavailable", "previousPage", "nextPage", "noFutureMissions",
+  "automaticReassignmentPreview", "planComplete"
 ];
 
 test("workflow UI translations define every new key in all 19 supported languages", () => {
@@ -257,4 +258,65 @@ test("confirmed workflow saves independent operator destinations and advances to
   assert.equal(saved.history[0].assignments.Batya, 3);
   assert.equal(edits.length, 1);
   assert.ok(edits[0].components[0].components[0].data.label.includes("M2"));
+});
+
+test("completion auto-assigns by missionData scores and refreshes without the completed mission", async () => {
+  workflows.clear();
+  const workflow = makeWorkflow({
+    guildId: "guild",
+    channelId: "channel",
+    messageId: "message",
+    language: "en",
+    placementMode: "default",
+    missions: [
+      { mission: "Skip", operators: [] },
+      {
+        mission: "Locals",
+        operators: [{ op: "Craig", value: 212 }, { op: "Miro", value: 496 }]
+      },
+      { mission: "Breach", operators: [] },
+      { mission: "Logistics", operators: [] }
+    ]
+  });
+  workflows.set(workflow._id, workflow);
+  const edits = [];
+  const client = {
+    channels: {
+      fetch: async () => ({
+        messages: {
+          fetch: async () => ({ edit: async options => edits.push(options) })
+        }
+      })
+    }
+  };
+  let preview;
+  const interaction = (action) => ({
+    customId: `cmw:${action}:${workflow._id}`,
+    memberPermissions: { has: () => true },
+    user: { id: "manager" },
+    reply: async response => { preview = response; },
+    update: async () => {}
+  });
+
+  const doneInteraction = interaction("done");
+  await handleWorkflowInteraction(doneInteraction, client);
+  assert.match(preview.content, /Craig → M3 \(Breach\)/);
+  assert.match(preview.content, /Miro → M4 \(Logistics\)/);
+  assert.equal(workflows.get(workflow._id).assignments.Craig, 2);
+  assert.equal(workflows.get(workflow._id).assignments.Miro, 2);
+
+  await handleWorkflowInteraction(interaction("confirm"), client);
+
+  const saved = workflows.get(workflow._id);
+  assert.equal(saved.assignments.Craig, 3);
+  assert.equal(saved.assignments.Miro, 4);
+  assert.equal(saved.currentPosition, 1);
+  assert.equal(saved.history[0].previousAssignments.Craig, 2);
+  assert.equal(saved.history[0].assignments.Miro, 4);
+  assert.equal(edits.length, 1);
+  assert.doesNotMatch(edits[0].content, /M2 - Locals/);
+  assert.match(edits[0].content, /M3 - Breach/);
+  assert.match(edits[0].content, /M4 - Logistics/);
+  assert.equal(edits[0].files.length, 1);
+  assert.equal(edits[0].components[0].components[0].data.label, "M3 DONE ✓");
 });

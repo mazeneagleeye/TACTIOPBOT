@@ -8,6 +8,7 @@ const {
 } = require("discord.js");
 const { getDb } = require("../db");
 const { normalizeLanguage, translateMission, translateOperator, translateUi } = require("../translations");
+const { missionData } = require("../missionDataActive");
 const generateMissionImage = require("../image/generateMissionImage");
 const { AttachmentBuilder } = require("discord.js");
 const { sortOperatorsByColor } = require("./operatorColors");
@@ -70,6 +71,60 @@ function validateDestination(workflow, operator, destinationSlot) {
     getOperatorsForSlot(workflow, currentSlot.slotIndex).includes(operator) &&
     getFutureSlots(workflow).some(slot => slot.slotIndex === destinationSlot)
   );
+}
+
+function getMissionScore(mission, operator) {
+  const operators = missionData[mission] || {};
+  const exactScore = operators[operator];
+  if (typeof exactScore === "number") return exactScore;
+  const matchingOperator = Object.keys(operators).find(
+    name => name.toLowerCase() === operator.toLowerCase()
+  );
+  return matchingOperator ? operators[matchingOperator] : 0;
+}
+
+function buildAutomaticReassignment(workflow) {
+  const currentSlot = getCurrentSlot(workflow);
+  const futureSlots = getFutureSlots(workflow);
+  const assignments = { ...workflow.assignments };
+  const moves = [];
+  if (!currentSlot || futureSlots.length === 0) return { assignments, moves };
+
+  const destinationCounts = new Map(
+    futureSlots.map(slot => [
+      slot.slotIndex,
+      getOperatorsForSlot(workflow, slot.slotIndex).length
+    ])
+  );
+
+  for (const operator of getOperatorsForSlot(workflow, currentSlot.slotIndex)) {
+    const scores = futureSlots.map((slot, index) => ({
+      slot,
+      index,
+      score: getMissionScore(slot.mission, operator)
+    }));
+    const bestScore = Math.max(...scores.map(candidate => candidate.score));
+    const destinations = scores
+      .filter(candidate => candidate.score === bestScore)
+      .sort((a, b) =>
+        (destinationCounts.get(a.slot.slotIndex) - destinationCounts.get(b.slot.slotIndex)) ||
+        (a.index - b.index)
+      );
+    const destination = destinations[0];
+    assignments[operator] = destination.slot.slotIndex;
+    destinationCounts.set(
+      destination.slot.slotIndex,
+      destinationCounts.get(destination.slot.slotIndex) + 1
+    );
+    moves.push({
+      operator,
+      fromSlot: currentSlot.slotIndex,
+      toSlot: destination.slot.slotIndex,
+      score: destination.score
+    });
+  }
+
+  return { assignments, moves };
 }
 
 function buildCompletionButton(workflow) {
@@ -171,6 +226,16 @@ function buildDraftSummary(workflow) {
   return lines.length ? lines.join("\n") : translateUi("noOperatorsToReassign", language);
 }
 
+function buildAutomaticReassignmentSummary(workflow) {
+  const language = workflow.language;
+  const moves = sortOperatorsByColor(workflow.reassignmentMoves || [], move => move.operator);
+  if (!moves.length) return translateUi("noOperatorsToReassign", language);
+  return moves.map(move => {
+    const destination = workflow.slots.find(slot => slot.slotIndex === move.toSlot);
+    return `• ${translateOperator(move.operator, language)} → M${move.toSlot} (${translateMission(destination.mission, language)})`;
+  }).join("\n");
+}
+
 async function getWorkflow(workflowId) {
   const db = getDb();
   if (!db) throw new Error("MongoDB is unavailable for mission completion workflows.");
@@ -196,16 +261,18 @@ async function startEditing(interaction, workflow) {
     { _id: workflow._id, status: "editing", editExpiresAt: { $lte: now } },
     {
       $set: { status: "active" },
-      $unset: { editorId: "", draftAssignments: "", editExpiresAt: "", pendingOperator: "" }
+      $unset: { editorId: "", draftAssignments: "", editExpiresAt: "", pendingOperator: "", reassignmentMoves: "" }
     }
   );
+  const automaticReassignment = buildAutomaticReassignment(workflow);
   const result = await collection.updateOne(
     { _id: workflow._id, status: "active", currentPosition: workflow.currentPosition, expiresAt: { $gt: now } },
     {
       $set: {
         status: "editing",
         editorId: interaction.user.id,
-        draftAssignments: { ...workflow.assignments },
+        draftAssignments: automaticReassignment.assignments,
+        reassignmentMoves: automaticReassignment.moves,
         editExpiresAt: new Date(now.getTime() + EDIT_LIFETIME_MS)
       }
     }
@@ -219,12 +286,13 @@ async function startEditing(interaction, workflow) {
   const listing = operators.length
     ? sortOperatorsByColor(operators).map(operator => `• ${translateOperator(operator, updated.language)}`).join("\n")
     : translateUi("noOperatorsToReassign", updated.language);
+  const preview = buildAutomaticReassignmentSummary(updated);
   return interaction.reply({
     content: `${translateUi(
-      getFutureSlots(updated).length ? "reassignPrompt" : "noFutureMissions",
+      getFutureSlots(updated).length ? "automaticReassignmentPreview" : "noFutureMissions",
       updated.language
-    ).replace("{mission}", `M${currentSlot.slotIndex}`)}\n${listing}`,
-    components: getFutureSlots(updated).length ? buildOperatorComponents(updated) : buildDraftActions(updated),
+    ).replace("{mission}", `M${currentSlot.slotIndex}`)}\n${getFutureSlots(updated).length ? preview : listing}`,
+    components: buildDraftActions(updated),
     ephemeral: true
   });
 }
@@ -242,7 +310,7 @@ async function getEditableWorkflow(interaction, workflowId) {
         status: "editing",
         editExpiresAt: workflow.editExpiresAt || null
       },
-      { $set: { status: "active" }, $unset: { editorId: "", draftAssignments: "", editExpiresAt: "", pendingOperator: "" } }
+      { $set: { status: "active" }, $unset: { editorId: "", draftAssignments: "", editExpiresAt: "", pendingOperator: "", reassignmentMoves: "" } }
     );
     return { error: "workflowExpired", language: workflow.language };
   }
@@ -262,6 +330,7 @@ async function advanceWorkflow(workflow, interaction) {
     operators: getOperatorsForSlot(workflow, current.slotIndex),
     previousAssignments: { ...workflow.assignments },
     assignments: { ...workflow.draftAssignments },
+    reassignmentMoves: workflow.reassignmentMoves || [],
     completedBy: interaction.user.id,
     completedAt: new Date()
   };
@@ -281,7 +350,7 @@ async function advanceWorkflow(workflow, interaction) {
         updatedAt: new Date()
       },
       $push: { history: historyEntry },
-      $unset: { editorId: "", draftAssignments: "", editExpiresAt: "", pendingOperator: "" }
+      $unset: { editorId: "", draftAssignments: "", editExpiresAt: "", pendingOperator: "", reassignmentMoves: "" }
     }
   );
   if (!result.matchedCount) return false;
@@ -293,56 +362,45 @@ async function refreshPlanMessage(client, workflow) {
   if (!channel || !channel.messages) throw new Error("Mission plan channel is unavailable.");
   const message = await channel.messages.fetch(workflow.messageId);
   const language = workflow.language;
-  const completedSlots = new Set(workflow.history.map(entry => entry.slotIndex));
+  const remainingSlots = workflow.slots.slice(workflow.currentPosition);
   let content = `**${translateUi("title", language)}**\n\n`;
-  for (const mission of workflow.missions) {
-    const isSkip = mission.mission.toLowerCase() === "skip";
-    const title = `M${mission.slotIndex} - ${isSkip ? translateMission("Skip", language) : translateMission(mission.mission, language)}`;
-    if (isSkip) {
-      content += `${title} (${translateUi("skipped", language)})\n\n`;
-      continue;
-    }
+  for (const mission of remainingSlots) {
+    const title = `M${mission.slotIndex} - ${translateMission(mission.mission, language)}`;
     const assigned = Object.keys(workflow.assignments)
       .filter(operator => workflow.assignments[operator] === mission.slotIndex);
     const displayAssigned = sortOperatorsByColor(assigned);
-    const suffix = completedSlots.has(mission.slotIndex)
-      ? ` (${translateUi("missionCompleted", language)})`
-      : "";
-    content += `${title}${suffix}\n- ${displayAssigned.length ? displayAssigned.map(operator => translateOperator(operator, language)).join(" , ") : translateUi("noOperators", language)}\n\n`;
+    content += `${title}\n- ${displayAssigned.length ? displayAssigned.map(operator => translateOperator(operator, language)).join(" , ") : translateUi("noOperators", language)}\n\n`;
   }
+  if (!remainingSlots.length) content += translateUi("planComplete", language);
   const components = buildCompletionButton(workflow);
   const editOptions = { content, components };
   if (workflow.placementMode !== "gamechat") {
-    const missionObjects = workflow.missions.map(mission => {
-      if (mission.mission.toLowerCase() === "skip") {
-        return {
-          name: translateMission("Skip", language),
-          originalName: "Skip",
-          skippedLabel: translateUi("skipped", language).toUpperCase(),
-          operators: []
-        };
-      }
+    const missionObjects = remainingSlots.map(mission => {
       const assigned = Object.keys(workflow.assignments)
         .filter(operator => workflow.assignments[operator] === mission.slotIndex);
       return {
         name: translateMission(mission.mission, language),
         originalName: mission.mission,
+        slotIndex: mission.slotIndex,
         noOperatorsLabel: translateUi("noOperators", language),
         operators: sortOperatorsByColor(assigned).map(operator => {
-          const source = mission.operators.find(item => item.op === operator);
-          const operatorName = source?.op || operator;
+          const operatorName = operator;
           return {
             name: operatorName,
             originalName: operatorName,
             displayName: translateOperator(operatorName, language),
-            value: source?.value || 0
+            value: getMissionScore(mission.mission, operator)
           };
         })
       };
     });
-    const buffer = await generateMissionImage(missionObjects);
-    if (!buffer || buffer.length === 0) throw new Error("Mission image refresh returned an invalid buffer.");
-    editOptions.files = [new AttachmentBuilder(buffer, { name: "clan_mission.png" })];
+    if (missionObjects.length) {
+      const buffer = await generateMissionImage(missionObjects);
+      if (!buffer || buffer.length === 0) throw new Error("Mission image refresh returned an invalid buffer.");
+      editOptions.files = [new AttachmentBuilder(buffer, { name: "clan_mission.png" })];
+    } else {
+      editOptions.attachments = [];
+    }
   }
   if (editOptions.files) editOptions.attachments = [];
   await message.edit(editOptions);
@@ -435,7 +493,7 @@ async function handleWorkflowInteraction(interaction, client) {
   if (action === "cancel") {
     const result = await getDb().collection(COLLECTION_NAME).updateOne(
       { _id: workflowId, status: "editing", editorId: interaction.user.id },
-      { $set: { status: "active" }, $unset: { editorId: "", draftAssignments: "", editExpiresAt: "", pendingOperator: "" } }
+      { $set: { status: "active" }, $unset: { editorId: "", draftAssignments: "", editExpiresAt: "", pendingOperator: "", reassignmentMoves: "" } }
     );
     if (!result.matchedCount) return deny(interaction, "missionInProgress", language);
     return interaction.update({ content: translateUi("cancelSuccess", language), components: [] });

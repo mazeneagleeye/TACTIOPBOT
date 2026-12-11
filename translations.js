@@ -448,6 +448,36 @@ addUiTranslations("noFutureMissions", [
   "{mission} selesai. Tidak ada misi berikutnya yang dipilih; konfirmasi untuk menyelesaikan rencana ini.",
   "{mission} завершено. Наступні місії не вибрано; підтвердьте завершення плану."
 ]);
+addUiTranslations("automaticReassignmentPreview", [
+  "{mission} is complete. These operators will move automatically to the best remaining selected missions based on their ratings. Confirm to save:",
+  "Миссия {mission} завершена. Оперативники будут автоматически переназначены на лучшие из оставшихся выбранных миссий по оценкам. Подтвердите сохранение:",
+  "{mission} est terminée. Ces opérateurs seront automatiquement affectés aux meilleures missions sélectionnées restantes selon leurs valeurs. Confirmez pour enregistrer :",
+  "{mission} ukończona. Operatorzy zostaną automatycznie przeniesieni do najlepszych pozostałych wybranych misji według ocen. Potwierdź zapis:",
+  "{mission} 완료. 오퍼레이터가 점수에 따라 남은 선택 임무 중 가장 적합한 임무로 자동 이동됩니다. 저장을 확인하세요:",
+  "{mission} ist abgeschlossen. Diese Operatoren werden anhand ihrer Werte automatisch den besten verbleibenden ausgewählten Missionen zugewiesen. Bestätige das Speichern:",
+  "{mission} completata. Gli operatori verranno assegnati automaticamente alle migliori missioni selezionate rimanenti in base ai valori. Conferma per salvare:",
+  "{mission} completada. Estos operadores se asignarán automáticamente a las mejores misiones seleccionadas restantes según sus valores. Confirma para guardar:",
+  "{mission} concluída. Estes operadores serão atribuídos automaticamente às melhores missões selecionadas restantes com base nos valores. Confirme para guardar:",
+  "{mission} concluída. Estes operadores serão atribuídos automaticamente às melhores missões selecionadas restantes com base nos valores. Confirme para salvar:",
+  "{mission} เสร็จแล้ว โอเปอเรเตอร์จะถูกจัดสรรไปยังภารกิจที่เลือกซึ่งเหลืออยู่และเหมาะสมที่สุดโดยอัตโนมัติตามคะแนน ยืนยันเพื่อบันทึก:",
+  "{mission} 完成。系统将根据评分自动把这些干员分配到剩余已选任务中最合适的任务。确认保存：",
+  "{mission} tamamlandı. Bu operatörler puanlarına göre kalan seçili görevlerin en iyilerine otomatik atanacak. Kaydetmek için onaylayın:",
+  "任务 {mission} 已完成。系统将根据评分自动把这些干员分配到剩余已选任务中最合适的任务。确认保存：",
+  "任務 {mission} 已完成。系統將根據評分自動把這些幹員分配到剩餘已選任務中最合適的任務。確認儲存：",
+  "{mission} selesai. Operator ini akan ditugaskan secara automatik ke misi terpilih yang masih ada dan paling sesuai berdasarkan skor. Sahkan untuk menyimpan:",
+  "اكتملت {mission}. سيُنقل هؤلاء المشغّلون تلقائياً إلى أفضل المهام المختارة المتبقية وفقاً للتقييمات. أكّد للحفظ:",
+  "{mission} selesai. Operator ini akan otomatis ditempatkan ke misi pilihan tersisa yang paling sesuai berdasarkan nilai. Konfirmasi untuk menyimpan:",
+  "{mission} завершено. Оперативників буде автоматично призначено на найкращі з решти вибраних завдань за оцінками. Підтвердьте збереження:"
+]);
+addUiTranslations("planComplete", [
+  "All selected missions are complete.", "Все выбранные миссии завершены.", "Toutes les missions sélectionnées sont terminées.",
+  "Wszystkie wybrane misje zostały ukończone.", "선택한 모든 임무가 완료되었습니다.", "Alle ausgewählten Missionen sind abgeschlossen.",
+  "Tutte le missioni selezionate sono completate.", "Todas las misiones seleccionadas están completas.",
+  "Todas as missões selecionadas foram concluídas.", "Todas as missões selecionadas foram concluídas.",
+  "ภารกิจที่เลือกทั้งหมดเสร็จสิ้นแล้ว", "選択したすべてのミッションが完了しました。", "Seçilen tüm görevler tamamlandı.",
+  "所有已选任务均已完成。", "所有已選任務均已完成。", "Semua misi yang dipilih telah selesai.",
+  "اكتملت جميع المهام المختارة.", "Semua misi yang dipilih telah selesai.", "Усі вибрані завдання завершено."
+]);
 
 function normalizeLanguage(language) {
   return languages.some(item => item.value === language) ? language : "en";

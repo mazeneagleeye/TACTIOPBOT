@@ -394,7 +394,8 @@ module.exports = async function generateMissionImage(missions = []) {
     // Mission title
     // Draw sequential slot label for selected missions (M1..Mn), auto-fit inside card width.
     const missionText = String(mission.displayName || mission.name || '').trim();
-    const slotLabel = `M${slotIndex + 1} - ${missionText}`;
+    const missionNumber = Number.isInteger(mission.slotIndex) ? mission.slotIndex : slotIndex + 1;
+    const slotLabel = `M${missionNumber} - ${missionText}`;
     let missionTitlePx = 28;
     const missionMaxW = cardWidth - (cardPadding * 2);
     while (missionTitlePx > 12 && textWidthSafe(ctx, slotLabel, missionTitlePx, 'bold') > missionMaxW) {
