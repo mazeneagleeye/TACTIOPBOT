@@ -16,6 +16,7 @@ const express = require("express");
 require("dotenv").config();
 const { connectToDatabase, disconnectFromDatabase, getMongoStatus } = require("./db");
 const { createDiscordOAuthRouter } = require("./web/discordOAuth");
+const { handleWorkflowInteraction } = require("./utils/clanMissionWorkflow");
 
 const DISCORD_TOKEN = process.env.DISCORD_TOKEN || process.env.TOKEN;
 
@@ -311,6 +312,14 @@ function shutdown(signal) {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (
+      (interaction.isButton() || interaction.isStringSelectMenu()) &&
+      interaction.customId.startsWith("cmw:")
+    ) {
+      await handleWorkflowInteraction(interaction, client);
+      return;
+    }
+
     if (interaction.isAutocomplete()) {
       const command = client.commands.get(interaction.commandName);
       if (!command || typeof command.autocomplete !== "function") return;

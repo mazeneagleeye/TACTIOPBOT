@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require("discord.js");
 const { missionData } = require("../missionDataActive.js");
+const { sortOperatorsByColor } = require("../utils/operatorColors");
 
 const missionChoices = [
   { name: "Breach", value: "Breach" },
@@ -178,7 +179,7 @@ module.exports = {
     missions.forEach((mission, i) => {
       const selected = assignments[i] || [];
       if (selected.length > 0) {
-        reply += `**M${i + 1} - ${mission}:**\n${selected.join(" , ")}\n\n`;
+        reply += `**M${i + 1} - ${mission}:**\n${sortOperatorsByColor(selected).join(" , ")}\n\n`;
       } else {
         reply += `**M${i + 1} - ${mission}:** (no operators)\n\n`;
       }

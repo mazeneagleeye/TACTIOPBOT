@@ -42,6 +42,7 @@ const registerFont = usingNapi && CanvasLib.GlobalFonts && typeof CanvasLib.Glob
     };
 
 const operatorImages = require('../operatorImages');
+const { getOperatorColor, sortOperatorsByColor } = require('../utils/operatorColors');
 
 // Explicitly register Roboto for Railway reliability
 const registeredFamilies = new Set();
@@ -432,7 +433,7 @@ module.exports = async function generateMissionImage(missions = []) {
     let opY = cardY + 100;
     let opCount = 0;
 
-    for (const op of (mission.operators || [])) {
+    for (const op of sortOperatorsByColor(mission.operators || [])) {
       // Tile background and border (always)
       ctx.fillStyle = '#0f3557';
       drawRoundedRect(ctx, opX, opY, opTileWidth, opTileHeight, 10);
@@ -442,6 +443,37 @@ module.exports = async function generateMissionImage(missions = []) {
       ctx.lineWidth = 2;
       drawRoundedRect(ctx, opX, opY, opTileWidth, opTileHeight, 10);
       ctx.stroke();
+
+      const operatorColor = getOperatorColor(op.originalName || op.name);
+      if (operatorColor) {
+        const frameX = opX - 3;
+        const frameY = opY - 3;
+        const frameWidth = opTileWidth + 6;
+        const frameHeight = opTileHeight + 6;
+        ctx.save();
+        ctx.lineWidth = 4;
+        if (operatorColor.colors) {
+          const split = ctx.createLinearGradient(frameX, frameY, frameX + frameWidth, frameY);
+          split.addColorStop(0, operatorColor.colors[0]);
+          split.addColorStop(0.5, operatorColor.colors[0]);
+          split.addColorStop(0.5, operatorColor.colors[1]);
+          split.addColorStop(1, operatorColor.colors[1]);
+          ctx.strokeStyle = split;
+          ctx.shadowBlur = 12;
+          for (const glow of operatorColor.glows) {
+            ctx.shadowColor = glow;
+            drawRoundedRect(ctx, frameX, frameY, frameWidth, frameHeight, 12);
+            ctx.stroke();
+          }
+        } else {
+          ctx.strokeStyle = operatorColor.color;
+          ctx.shadowColor = operatorColor.glow;
+          ctx.shadowBlur = 12;
+          drawRoundedRect(ctx, frameX, frameY, frameWidth, frameHeight, 12);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // Attempt to find and draw image; otherwise draw placeholder
       const imageName = op.imageName || op.originalName || op.name;

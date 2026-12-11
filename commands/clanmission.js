@@ -3,6 +3,9 @@ const { AttachmentBuilder } = require("discord.js");
 const generateMissionImage = require("../image/generateMissionImage.js");
 const { buildGameChatMessages } = require("../utils/gameChatMode");
 const { missionData } = require("../missionDataActive.js");
+const { getDb } = require("../db");
+const { makeWorkflow, buildCompletionButton, COLLECTION_NAME } = require("../utils/clanMissionWorkflow");
+const { sortOperatorsByColor } = require("../utils/operatorColors");
 const {
   languages,
   normalizeLanguage,
@@ -346,7 +349,7 @@ module.exports = {
       }
 
       // Compact inline list, no numbers
-      const names = opsList.map(o => translateOperator(o.op, language)).join(' , ');
+      const names = sortOperatorsByColor(opsList).map(o => translateOperator(o.op, language)).join(' , ');
       reply += `${header}\n- ${names}\n\n`;
     });
 
@@ -367,7 +370,7 @@ module.exports = {
           name: translateMission(m, language),
           originalName: m,
           noOperatorsLabel: translateUi("noOperators", language),
-          operators: missionOps.map(o => ({
+          operators: sortOperatorsByColor(missionOps).map(o => ({
             name: o.op,
             originalName: o.op,
             displayName: translateOperator(o.op, language),
@@ -400,12 +403,46 @@ module.exports = {
         sendOptions.files = [attachment];
       }
 
+      let sentMessage;
       if (useDeferReply) {
-        await interaction.editReply(sendOptions);
+        sentMessage = await interaction.editReply(sendOptions);
         console.log("✅ Reply sent successfully with editReply!");
       } else {
-        await interaction.followUp(sendOptions);
+        sentMessage = await interaction.followUp(sendOptions);
         console.log("✅ Reply sent successfully with followUp!");
+      }
+
+      if (interaction.guildId && useDeferReply && sentMessage?.id) {
+        try {
+          const workflow = makeWorkflow({
+            guildId: interaction.guildId,
+            channelId: interaction.channelId,
+            messageId: sentMessage.id,
+            language,
+            placementMode,
+            missions: missions.map((mission, index) => {
+              const operators = mission && mission.toLowerCase() !== "skip"
+                ? (smartResults ? smartResults[index] || [] : results[mission] || [])
+                : [];
+              return {
+                mission,
+                operators: operators.map(operator => ({ op: operator.op, value: operator.value }))
+              };
+            })
+          });
+          if (workflow) {
+            const db = getDb();
+            if (!db) throw new Error("MongoDB is unavailable for mission completion workflows.");
+            await db.collection(COLLECTION_NAME).insertOne(workflow);
+            await sentMessage.edit({ components: buildCompletionButton(workflow) });
+          }
+        } catch (workflowError) {
+          console.error("[clan-mission-workflow] Could not enable mission completion:", workflowError?.message || workflowError);
+          await interaction.followUp({
+            content: translateUi("workflowUnavailable", language),
+            ephemeral: true
+          });
+        }
       }
 
       if (placementMode === "gamechat") {
@@ -418,7 +455,7 @@ module.exports = {
             : (results[m] && results[m].length ? results[m] : []);
           return {
             mission: translateMission(m, language),
-            operators: opsList.map(o => translateOperator(o.op, language))
+            operators: sortOperatorsByColor(opsList).map(o => translateOperator(o.op, language))
           };
         });
 

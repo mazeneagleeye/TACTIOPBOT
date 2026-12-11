@@ -9,6 +9,7 @@ const { buildGameChatMessages } = require("../utils/gameChatMode");
 const { formatResetDate, getNextReset, getTimeRemaining } = require("../utils/clanMissionNotifier");
 const { isMongoConnectivityError } = require("../webDb");
 const generateMissionImage = require("../image/generateMissionImage");
+const { sortOperatorsByColor } = require("../utils/operatorColors");
 
 const CHAT_MESSAGE_LIMIT = 500;
 const CHAT_HISTORY_LIMIT = 100;
@@ -91,7 +92,7 @@ function getClanMissionText({ language, missions, placementMode }) {
       reply += `${header}\n- ${translateUi("noOperators", language)}\n\n`;
       return;
     }
-    reply += `${header}\n- ${operators.map(({ op }) => translateOperator(op, language)).join(" , ")}\n\n`;
+    reply += `${header}\n- ${sortOperatorsByColor(operators).map(({ op }) => translateOperator(op, language)).join(" , ")}\n\n`;
   });
 
   if (placementMode === "gamechat") {
@@ -102,7 +103,7 @@ function getClanMissionText({ language, missions, placementMode }) {
         : results[mission] || [];
       return {
         mission: translateMission(mission, language),
-        operators: operators.map(({ op }) => translateOperator(op, language)),
+        operators: sortOperatorsByColor(operators).map(({ op }) => translateOperator(op, language)),
       };
     });
     const gameMessages = buildGameChatMessages(placements);
@@ -133,7 +134,7 @@ function getClanMissionImageMissions(missions, language, placementMode) {
       name: translateMission(mission, language),
       originalName: mission,
       noOperatorsLabel: translateUi("noOperators", language),
-      operators: operators.map(({ op, value }) => ({
+      operators: sortOperatorsByColor(operators).map(({ op, value }) => ({
         name: op,
         originalName: op,
         displayName: translateOperator(op, language),
@@ -162,7 +163,7 @@ function getOptimizedMissionImageMissions(missions) {
       name: mission,
       originalName: mission,
       noOperatorsLabel: "No Operators",
-      operators: operators.map((name) => ({
+      operators: sortOperatorsByColor(operators).map((name) => ({
         name,
         originalName: name,
         displayName: name,
@@ -221,7 +222,7 @@ async function executeChatCommand(line, { db, account }) {
     const selected = validateMissions(missions);
     const assignments = missionsCommand.optimizeMissionPlacement(selected);
     return `🎯 OPTIMIZED MISSION PLACEMENT\n\n${selected.map((mission, index) =>
-      `M${index + 1} - ${mission}\n${(assignments[index] || []).join(" , ") || "(no operators)"}`
+      `M${index + 1} - ${mission}\n${sortOperatorsByColor(assignments[index] || []).join(" , ") || "(no operators)"}`
     ).join("\n\n")}`;
   }
   if (name === "setcmnotif" || name === "editcmnotif") {
