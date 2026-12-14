@@ -1,22 +1,31 @@
 const path = require('path');
 const fs = require('fs');
-let CanvasLib;
-let usingNapi = false;
-let canvasBackendAvailable = false;
-try {
-  CanvasLib = require('@napi-rs/canvas');
-  usingNapi = true;
-  canvasBackendAvailable = true;
-  console.log('Using @napi-rs/canvas for rendering');
-} catch (e) {
+const { getOperatorColor, getOperatorName, sortOperatorsByColor } = require('../utils/operatorColors');
+
+function loadCanvasBackend(packageName) {
   try {
-    CanvasLib = require('canvas');
-    canvasBackendAvailable = true;
-    console.log('Using node-canvas for rendering');
-  } catch (e2) {
-    canvasBackendAvailable = false;
-    console.log('No canvas backend available (@napi-rs/canvas or canvas). Image generation disabled.');
+    const canvas = require(packageName);
+    if (typeof canvas.createCanvas !== 'function' || typeof canvas.loadImage !== 'function') {
+      throw new TypeError(`${packageName} does not expose createCanvas() and loadImage().`);
+    }
+    return canvas;
+  } catch (error) {
+    console.error(`[mission-image] Failed to load ${packageName}:`, error?.stack || error);
+    return null;
   }
+}
+
+let CanvasLib = loadCanvasBackend('@napi-rs/canvas');
+let usingNapi = Boolean(CanvasLib);
+if (CanvasLib) {
+  console.log('[mission-image] Using @napi-rs/canvas for rendering.');
+} else {
+  CanvasLib = loadCanvasBackend('canvas');
+  if (CanvasLib) console.log('[mission-image] Using node-canvas for rendering.');
+}
+const canvasBackendAvailable = Boolean(CanvasLib);
+if (!canvasBackendAvailable) {
+  console.error('[mission-image] No usable canvas backend found; image generation is disabled.');
 }
 const createCanvas = canvasBackendAvailable ? CanvasLib.createCanvas : null;
 const loadImage = canvasBackendAvailable ? CanvasLib.loadImage : null;
@@ -42,7 +51,6 @@ const registerFont = usingNapi && CanvasLib.GlobalFonts && typeof CanvasLib.Glob
     };
 
 const operatorImages = require('../operatorImages');
-const { getOperatorColor, sortOperatorsByColor } = require('../utils/operatorColors');
 
 // Explicitly register Roboto for Railway reliability
 const registeredFamilies = new Set();
@@ -445,7 +453,7 @@ module.exports = async function generateMissionImage(missions = []) {
       drawRoundedRect(ctx, opX, opY, opTileWidth, opTileHeight, 10);
       ctx.stroke();
 
-      const operatorColor = getOperatorColor(op.originalName || op.name);
+      const operatorColor = getOperatorColor(getOperatorName(op));
       if (operatorColor) {
         const frameX = opX - 3;
         const frameY = opY - 3;

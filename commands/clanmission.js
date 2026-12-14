@@ -224,6 +224,39 @@ function calculateSmartQuotas(selectedSlots, operatorCount) {
   return quotas.map(quota => quota.count);
 }
 
+async function deferMissionReply(interaction) {
+  const interactionAgeMs = interaction.createdTimestamp
+    ? Date.now() - interaction.createdTimestamp
+    : null;
+  try {
+    await interaction.deferReply();
+    console.log(`[clanmission] Deferred interaction ${interaction.id}; ageMs=${interactionAgeMs ?? "unknown"}`);
+    return { expired: false };
+  } catch (error) {
+    const alreadyAcknowledged = interaction.deferred || interaction.replied;
+    console.error("[clanmission] deferReply failed", {
+      interactionId: interaction.id,
+      interactionAgeMs,
+      code: error?.code,
+      status: error?.status,
+      alreadyAcknowledged: Boolean(alreadyAcknowledged),
+      message: error?.message
+    });
+    return {
+      expired: !alreadyAcknowledged && Number(error?.code) === 10062
+    };
+  }
+}
+
+async function sendInitialResponse(interaction, payload) {
+  if (interaction.deferred || interaction.replied) {
+    return interaction.editReply(payload);
+  }
+
+  const response = await interaction.reply({ ...payload, withResponse: true });
+  return response?.resource?.message || interaction.fetchReply();
+}
+
 function assignSmartBalanceOperators(missions) {
   const selectedSlots = getSelectedSlots(missions);
   const results = missions.map(() => []);
@@ -287,14 +320,11 @@ module.exports = {
   },
 
   async execute(interaction) {
-    // DEFER FIRST, before any processing — this gives us 15 minutes instead of 3 seconds
-    let useDeferReply = true;
-    try {
-      await interaction.deferReply();
-      console.log("✅ Deferred successfully");
-    } catch (deferErr) {
-      console.log("⚠️  Defer failed; using followUp instead. Error:", deferErr && deferErr.code);
-      useDeferReply = false;
+    // Acknowledge before option parsing, assignment, or image generation.
+    const deferResult = await deferMissionReply(interaction);
+    if (deferResult.expired) {
+      console.error(`[clanmission] Interaction ${interaction.id} expired before it could be acknowledged; no reply will be attempted.`);
+      return;
     }
 
     // NOW get language, missions, and process
@@ -311,12 +341,9 @@ module.exports = {
     if (nonSkip.length === 0) {
       try {
         const message = translateUi("mustPickMission", language);
-        if (useDeferReply) {
-          return await interaction.editReply(message);
-        }
-        return await interaction.followUp(message);
+        return await sendInitialResponse(interaction, { content: message });
       } catch (err) {
-        console.error('Could not send error message:', err && err.message);
+        console.error("[clanmission] Could not send mission validation response:", err?.message || err);
       }
       return;
     }
@@ -353,138 +380,138 @@ module.exports = {
       reply += `${header}\n- ${names}\n\n`;
     });
 
+    let sentMessage;
     try {
-      // Build mission objects for the image — ALWAYS 8 slots (skipped slots kept)
-      // Use SAME operators as shown in message (from results)
-      const missionObjects = missions.map((m, index) => {
-        if (!m || m.toLowerCase() === "skip") {
-          return {
-            name: translateMission("Skip", language),
-            originalName: "Skip",
-            skippedLabel: translateUi("skipped", language).toUpperCase(),
-            operators: []
-          };
-        }
-        const missionOps = smartResults ? (smartResults[index] || []) : (results[m] || []);
-        return {
-          name: translateMission(m, language),
-          originalName: m,
-          noOperatorsLabel: translateUi("noOperators", language),
-          operators: sortOperatorsByColor(missionOps).map(o => ({
-            name: o.op,
-            originalName: o.op,
-            displayName: translateOperator(o.op, language),
-            value: o.value
-          }))
-        };
+      sentMessage = await sendInitialResponse(interaction, { content: reply });
+      console.log(`[clanmission] Mission plan text sent; messageId=${sentMessage?.id || "unknown"}`);
+    } catch (sendError) {
+      console.error("[clanmission] Could not send the mission plan:", {
+        interactionId: interaction.id,
+        code: sendError?.code,
+        status: sendError?.status,
+        message: sendError?.message
       });
+      return;
+    }
 
-      // Debug logs to help verify correct input to image generator
-      console.log("MISSIONS FOR IMAGE:", missionObjects.map(m => m.name));
-
-      // Generate image buffer
-      console.log("Starting image generation...");
-      const buffer = await generateMissionImage(missionObjects);
-      console.log("Image generated. Buffer:", buffer ? `${buffer.length} bytes` : "null/undefined");
-
-      // Validate buffer
-      if (!buffer || buffer.length === 0) {
-        console.error("generateMissionImage returned an invalid buffer");
-        throw new Error("Invalid image buffer");
-      }
-
-      console.log("Creating attachment...");
-      const attachment = new AttachmentBuilder(buffer, { name: "clan_mission.png" });
-      console.log("Attachment created. Sending reply with image...");
-
-      // Use editReply if deferred, otherwise use followUp
-      const sendOptions = { content: reply };
-      if (placementMode !== "gamechat") {
-        sendOptions.files = [attachment];
-      }
-
-      let sentMessage;
-      if (useDeferReply) {
-        sentMessage = await interaction.editReply(sendOptions);
-        console.log("✅ Reply sent successfully with editReply!");
-      } else {
-        sentMessage = await interaction.followUp(sendOptions);
-        console.log("✅ Reply sent successfully with followUp!");
-      }
-
-      if (interaction.guildId && useDeferReply && sentMessage?.id) {
-        try {
-          const workflow = makeWorkflow({
-            guildId: interaction.guildId,
-            channelId: interaction.channelId,
-            messageId: sentMessage.id,
-            language,
-            placementMode,
-            missions: missions.map((mission, index) => {
-              const operators = mission && mission.toLowerCase() !== "skip"
-                ? (smartResults ? smartResults[index] || [] : results[mission] || [])
-                : [];
-              return {
-                mission,
-                operators: operators.map(operator => ({ op: operator.op, value: operator.value }))
-              };
-            })
-          });
-          if (workflow) {
-            const db = getDb();
-            if (!db) throw new Error("MongoDB is unavailable for mission completion workflows.");
-            await db.collection(COLLECTION_NAME).insertOne(workflow);
-            await sentMessage.edit({ components: buildCompletionButton(workflow) });
+    if (placementMode !== "gamechat") {
+      try {
+        // Keep all 8 slots and use the same operators shown in the text plan.
+        const missionObjects = missions.map((m, index) => {
+          if (!m || m.toLowerCase() === "skip") {
+            return {
+              name: translateMission("Skip", language),
+              originalName: "Skip",
+              skippedLabel: translateUi("skipped", language).toUpperCase(),
+              operators: []
+            };
           }
-        } catch (workflowError) {
-          console.error("[clan-mission-workflow] Could not enable mission completion:", workflowError?.message || workflowError);
+          const missionOps = smartResults ? (smartResults[index] || []) : (results[m] || []);
+          return {
+            name: translateMission(m, language),
+            originalName: m,
+            noOperatorsLabel: translateUi("noOperators", language),
+            operators: sortOperatorsByColor(missionOps).map(o => ({
+              name: o.op,
+              originalName: o.op,
+              displayName: translateOperator(o.op, language),
+              value: o.value
+            }))
+          };
+        });
+
+        console.log("[clanmission] Image missions:", missionObjects.map(m => m.name));
+        const buffer = await generateMissionImage(missionObjects);
+        if (!buffer || buffer.length === 0) {
+          throw new Error("generateMissionImage returned an invalid buffer.");
+        }
+
+        const attachment = new AttachmentBuilder(buffer, { name: "clan_mission.png" });
+        await interaction.editReply({ content: reply, files: [attachment] });
+        console.log(`[clanmission] Mission image attached; messageId=${sentMessage?.id || "unknown"}`);
+      } catch (imageError) {
+        console.error("[clanmission] Image generation or attachment failed; keeping the text plan.", {
+          interactionId: interaction.id,
+          code: imageError?.code,
+          message: imageError?.message || imageError
+        });
+      }
+    }
+
+    if (interaction.guildId && sentMessage?.id) {
+      try {
+        const workflow = makeWorkflow({
+          guildId: interaction.guildId,
+          channelId: interaction.channelId,
+          messageId: sentMessage.id,
+          language,
+          placementMode,
+          missions: missions.map((mission, index) => {
+            const operators = mission && mission.toLowerCase() !== "skip"
+              ? (smartResults ? smartResults[index] || [] : results[mission] || [])
+              : [];
+            return {
+              mission,
+              operators: operators.map(operator => ({ op: operator.op, value: operator.value }))
+            };
+          })
+        });
+        if (workflow) {
+          const db = getDb();
+          if (!db) throw new Error("MongoDB is unavailable for mission completion workflows.");
+          await db.collection(COLLECTION_NAME).insertOne(workflow);
+          await sentMessage.edit({ components: buildCompletionButton(workflow) });
+          console.log(`[clan-mission-workflow] Enabled completion button for message ${sentMessage.id}.`);
+        }
+      } catch (workflowError) {
+        console.error("[clan-mission-workflow] Could not enable mission completion:", workflowError?.message || workflowError);
+        try {
           await interaction.followUp({
             content: translateUi("workflowUnavailable", language),
             ephemeral: true
           });
+        } catch (notificationError) {
+          console.error("[clan-mission-workflow] Could not notify about unavailable workflow:", {
+            code: notificationError?.code,
+            message: notificationError?.message || notificationError
+          });
         }
       }
+    }
 
-      if (placementMode === "gamechat") {
-        const gamePlacements = missions.map((m, i) => {
-          if (!m || m.toLowerCase() === "skip") {
-            return { mission: null, operators: [] };
-          }
-          const opsList = smartResults
-            ? (smartResults[i] || [])
-            : (results[m] && results[m].length ? results[m] : []);
-          return {
-            mission: translateMission(m, language),
-            operators: sortOperatorsByColor(opsList).map(o => translateOperator(o.op, language))
-          };
-        });
+    if (placementMode === "gamechat") {
+      const gamePlacements = missions.map((m, i) => {
+        if (!m || m.toLowerCase() === "skip") {
+          return { mission: null, operators: [] };
+        }
+        const opsList = smartResults
+          ? (smartResults[i] || [])
+          : (results[m] && results[m].length ? results[m] : []);
+        return {
+          mission: translateMission(m, language),
+          operators: sortOperatorsByColor(opsList).map(o => translateOperator(o.op, language))
+        };
+      });
 
-        const gameMessages = buildGameChatMessages(gamePlacements);
-
-        for (const msg of gameMessages) {
+      const gameMessages = buildGameChatMessages(gamePlacements);
+      for (const msg of gameMessages) {
+        try {
           await interaction.followUp(msg);
+        } catch (gameChatError) {
+          console.error("[clanmission] Could not send game-chat message:", {
+            code: gameChatError?.code,
+            message: gameChatError?.message || gameChatError
+          });
+          break;
         }
-      }
-      
-    } catch (err) {
-      console.error("❌ Error in image generation/sending:", err.message || err);
-      // Fallback: send textual reply only
-      try {
-        console.log("Sending fallback text-only reply...");
-        if (useDeferReply) {
-          await interaction.editReply({ content: reply });
-        } else {
-          await interaction.followUp({ content: reply });
-        }
-        console.log("Fallback reply sent");
-      } catch (fallbackErr) {
-        console.error("Could not send fallback reply:", fallbackErr && fallbackErr.message);
       }
     }
   },
   _internal: {
     assignBestOperators,
     assignSmartBalanceOperators,
-    calculateSmartQuotas
+    calculateSmartQuotas,
+    deferMissionReply,
+    sendInitialResponse
   }
 };

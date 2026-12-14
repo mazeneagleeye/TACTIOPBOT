@@ -2,7 +2,13 @@ const assert = require("node:assert/strict");
 const Module = require("node:module");
 const test = require("node:test");
 const { languages, translateUi, uiTranslations } = require("../translations");
-const { COLOR_GROUPS, getOperatorColor, sortOperatorsByColor } = require("../utils/operatorColors");
+const { missionData } = require("../missionDataActive");
+const {
+  COLOR_GROUPS,
+  getOperatorColor,
+  getOperatorName,
+  sortOperatorsByColor
+} = require("../utils/operatorColors");
 
 const workflows = new Map();
 const workflowCollection = {
@@ -47,6 +53,7 @@ const {
   validateDestination,
   _internal: workflowUi
 } = require("../utils/clanMissionWorkflow");
+const { _internal: commandLifecycle } = require("../commands/clanmission");
 if (previousDbModule) require.cache[dbPath] = previousDbModule;
 else delete require.cache[dbPath];
 
@@ -88,6 +95,18 @@ test("operator colors cover the configured groups and Batya has a 50/50 split", 
   assert.equal(getOperatorColor("Unknown operator"), null);
 });
 
+test("operator colors resolve every mission-data name and supported operator object shape", () => {
+  const operators = new Set(
+    Object.values(missionData).flatMap(mission => Object.keys(mission || {}))
+  );
+  for (const operator of operators) {
+    assert.ok(getOperatorColor(operator), `missing color for mission-data operator ${operator}`);
+  }
+  assert.equal(getOperatorName({ op: "Wolf" }), "Wolf");
+  assert.equal(getOperatorName({ originalName: "Batya", name: "translated name" }), "Batya");
+  assert.equal(getOperatorColor(getOperatorName({ op: "McMean" })), getOperatorColor("Mcmean"));
+});
+
 test("central color sorting is stable within groups and places Batya with purple", () => {
   const original = [
     { op: "Wolf" }, { op: "Varg" }, { op: "Rookie" }, { op: "Craig" },
@@ -119,6 +138,57 @@ test("central color sorting is stable within groups and places Batya with purple
   assert.deepEqual(original.map(({ op }) => op), [
     "Wolf", "Varg", "Rookie", "Craig", "Klaus", "Owen", "Mishka"
   ]);
+});
+
+test("clanmission safely sends one initial response after defer failures", async () => {
+  const replyMessage = { id: "reply-message" };
+  const replyCalls = [];
+  const unacknowledged = {
+    deferred: false,
+    replied: false,
+    async reply(payload) {
+      replyCalls.push(payload);
+      this.replied = true;
+      return { resource: { message: replyMessage } };
+    },
+    async followUp() {
+      assert.fail("followUp must not acknowledge an interaction");
+    }
+  };
+  assert.equal(
+    await commandLifecycle.sendInitialResponse(unacknowledged, { content: "plan" }),
+    replyMessage
+  );
+  assert.deepEqual(replyCalls, [{ content: "plan", withResponse: true }]);
+
+  const editCalls = [];
+  const deferred = {
+    deferred: true,
+    replied: false,
+    async editReply(payload) {
+      editCalls.push(payload);
+      return replyMessage;
+    },
+    async reply() {
+      assert.fail("already-deferred interactions must not be replied to again");
+    }
+  };
+  assert.equal(
+    await commandLifecycle.sendInitialResponse(deferred, { content: "plan" }),
+    replyMessage
+  );
+  assert.deepEqual(editCalls, [{ content: "plan" }]);
+
+  const expired = {
+    id: "expired-interaction",
+    createdTimestamp: Date.now() - 4000,
+    deferred: false,
+    replied: false,
+    async deferReply() {
+      throw Object.assign(new Error("Unknown interaction"), { code: 10062 });
+    }
+  };
+  assert.deepEqual(await commandLifecycle.deferMissionReply(expired), { expired: true });
 });
 
 test("mission completion follows selected slots and supports different destinations per operator", () => {

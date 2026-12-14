@@ -39,9 +39,13 @@ function getOperatorColor(operatorName) {
   return operatorColors.get(String(operatorName || "").trim().toLowerCase()) || null;
 }
 
-function sortOperatorsByColor(operators, getName = operator =>
-  typeof operator === "string" ? operator : operator?.op || operator?.originalName || operator?.name
-) {
+function getOperatorName(operator) {
+  return typeof operator === "string"
+    ? operator
+    : operator?.op || operator?.originalName || operator?.name || operator?.displayName;
+}
+
+function sortOperatorsByColor(operators, getName = getOperatorName) {
   return operators
     .map((operator, index) => ({
       operator,
@@ -56,4 +60,4 @@ function sortOperatorsByColor(operators, getName = operator =>
     .map(({ operator }) => operator);
 }
 
-module.exports = { COLOR_GROUPS, getOperatorColor, sortOperatorsByColor };
+module.exports = { COLOR_GROUPS, getOperatorColor, getOperatorName, sortOperatorsByColor };
