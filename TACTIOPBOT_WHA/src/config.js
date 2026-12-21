@@ -18,8 +18,8 @@ function loadConfig(env = process.env) {
     verifyToken: clean(env.WHATSAPP_VERIFY_TOKEN),
     appSecret: clean(env.WHATSAPP_APP_SECRET),
     apiVersion: clean(env.WHATSAPP_API_VERSION),
-    mongodbUri: clean(env.MONGODB_URI),
-    mongodbDatabase: clean(env.MONGODB_DATABASE),
+    mongodbUri: clean(env.WHATSAPP_MONGODB_URI || env.MONGODB_URI),
+    mongodbDatabase: clean(env.WHATSAPP_DB_NAME || env.MONGODB_DATABASE),
     adminNumbers: (clean(env.WHATSAPP_ADMIN_NUMBERS)
       .split(',')
       .map((s) => s.trim())
@@ -87,7 +87,7 @@ function validateConfig(config) {
   const hasDatabase = Boolean(config.mongodbDatabase);
   if (hasUri !== hasDatabase) {
     warnings.push(
-      'MONGODB_URI and MONGODB_DATABASE should both be set for database support. ' +
+      'WHATSAPP_MONGODB_URI and WHATSAPP_DB_NAME should both be set for database support. ' +
         'Running without a database.'
     );
   }

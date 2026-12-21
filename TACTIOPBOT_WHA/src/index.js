@@ -67,7 +67,7 @@ async function main() {
   } else if (config.mongodbUri || config.mongodbDatabase) {
     logger.warn('Database connection failed or partially configured. Running without a database.');
   } else {
-    logger.info('Database disabled: MONGODB_URI not configured.');
+    logger.info('Database disabled: WHATSAPP_MONGODB_URI not configured.');
   }
 
   const client = createWhatsAppClient(config);

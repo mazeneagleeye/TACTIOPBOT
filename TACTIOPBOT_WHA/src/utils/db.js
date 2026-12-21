@@ -1,6 +1,6 @@
 // Reusable MongoDB connection module for the TACTIOPBOT_WHA database.
-// Explicitly selects the TACTIOPBOT_WHA database via MONGODB_DATABASE.
-// Connection string comes only from MONGODB_URI (never hardcoded).
+// Explicitly selects the TACTIOPBOT_WHA database via WHATSAPP_DB_NAME.
+// Connection string comes only from WHATSAPP_MONGODB_URI (never hardcoded).
 // When credentials are not configured, the module degrades gracefully
 // so mock mode keeps working without a database.
 
@@ -20,13 +20,16 @@ function isConnected() {
  * Connect to MongoDB and select the configured database.
  * Returns true on success, false on failure (mock mode continues).
  * Never logs the connection string or credentials.
- * @param {string} uri - MongoDB connection string (from MONGODB_URI)
- * @param {string} databaseName - database name (from MONGODB_DATABASE)
+ * @param {string} uri - MongoDB connection string (from WHATSAPP_MONGODB_URI)
+ * @param {string} databaseName - database name (from WHATSAPP_DB_NAME)
  * @returns {Promise<boolean>}
  */
 async function connect(uri, databaseName) {
   if (!uri || !databaseName) {
-    logger.warn('MongoDB not configured: MONGODB_URI or MONGODB_DATABASE is missing. Running without database.');
+    logger.warn(
+      'MongoDB not configured: WHATSAPP_MONGODB_URI or WHATSAPP_DB_NAME is missing. ' +
+      'Running without database.'
+    );
     return false;
   }
 

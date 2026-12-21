@@ -53,6 +53,17 @@ test('loadConfig includes mongodbUri and mongodbDatabase', () => {
   assert.equal(config.mongodbDatabase, 'TACTIOPBOT_WHA');
 });
 
+test('loadConfig prefers WhatsApp-specific database variables', () => {
+  const config = loadConfig({
+    WHATSAPP_MONGODB_URI: 'mongodb+srv://whatsapp.example.net/',
+    WHATSAPP_DB_NAME: 'TACTIOPBOT_WHA',
+    MONGODB_URI: 'mongodb+srv://shared.example.net/',
+    MONGODB_DATABASE: 'TACTIOPBOT'
+  });
+  assert.equal(config.mongodbUri, 'mongodb+srv://whatsapp.example.net/');
+  assert.equal(config.mongodbDatabase, 'TACTIOPBOT_WHA');
+});
+
 test('loadConfig defaults mongodb fields to empty strings', () => {
   const config = loadConfig({});
   assert.equal(config.mongodbUri, '');
