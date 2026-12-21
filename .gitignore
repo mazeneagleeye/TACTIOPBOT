@@ -1,6 +1,16 @@
 .env
 .env.*
 !.env.example
+TACTIOPBOT_WHA/.env
+TACTIOPBOT_WHA/.env.*
+!TACTIOPBOT_WHA/.env.example
+auth_info*/
+.wwebjs_auth/
+.wwebjs_cache/
+TACTIOPBOT_WHA/auth/
+TACTIOPBOT_WHA/auth_info*/
+TACTIOPBOT_WHA/.wwebjs_auth/
+TACTIOPBOT_WHA/.wwebjs_cache/
 node_modules/
 .DS_Store
 npm-debug.log

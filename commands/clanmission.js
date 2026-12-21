@@ -7,6 +7,10 @@ const { getDb } = require("../db");
 const { makeWorkflow, buildCompletionButton, COLLECTION_NAME } = require("../utils/clanMissionWorkflow");
 const { sortOperatorsByColor } = require("../utils/operatorColors");
 const {
+  assignBestOperators: assignBestOperatorsShared,
+  assignSmartBalanceOperators: assignSmartBalanceOperatorsShared
+} = require("../utils/clanMissionAssignment");
+const {
   languages,
   normalizeLanguage,
   translateMission,
@@ -102,81 +106,7 @@ function createClanMissionCommand() {
 // - Otherwise, place the operator in the mission where it has the highest value.
 // - Missions are processed from highest priority to lowest (Mission 8 → Mission 1).
 function assignBestOperators(missions) {
-
-  const selected = missions
-    .map((m, idx) => ({ mission: m, slotIndex: idx }))
-    .filter(x => x.mission && x.mission.toLowerCase() !== 'skip');
-
-  // Priority: Mission 8 first, then 7... Mission 1 last
-  selected.sort((a, b) => b.slotIndex - a.slotIndex);
-
-  // Build a per-operator map of slotIndex->value
-  const perOp = {};
-  for (const { mission, slotIndex } of selected) {
-    const ops = missionData[mission] || {};
-    for (const [op, value] of Object.entries(ops)) {
-      if (!perOp[op]) perOp[op] = {};
-      perOp[op][slotIndex] = value;
-    }
-  }
-
-  // Prepare result buckets (key by mission name)
-  const results = {};
-  for (const { mission } of selected) results[mission] = [];
-
-  // Group operators by their tie pattern (which missions they achieve max value in)
-  const tieGroups = {};
-  for (const [op, valuesBySlot] of Object.entries(perOp)) {
-    const entries = Object.entries(valuesBySlot).map(([slotIndexStr, value]) => ({
-      slotIndex: Number(slotIndexStr),
-      value
-    }));
-    if (entries.length === 0) continue;
-
-    const maxValue = Math.max(...entries.map(e => e.value));
-    const bestSlots = entries
-      .filter(e => e.value === maxValue)
-      .sort((a, b) => b.slotIndex - a.slotIndex); // higher priority first
-
-    const tieKey = bestSlots.map(s => s.slotIndex).join(',');
-    if (!tieGroups[tieKey]) tieGroups[tieKey] = { slots: bestSlots, operators: [] };
-    tieGroups[tieKey].operators.push({ op, maxValue });
-  }
-
-  // Distribute operators within each tie group
-  for (const { slots, operators } of Object.values(tieGroups)) {
-    if (slots.length === 1) {
-      // No tie - assign all to the single best slot
-      const missionName = selected.find(s => s.slotIndex === slots[0].slotIndex).mission;
-      for (const { op, maxValue } of operators) {
-        results[missionName].push({ op, value: maxValue });
-      }
-    } else {
-      // Tie - distribute evenly across slots
-      // Sort operators alphabetically for deterministic distribution
-      operators.sort((a, b) => a.op.localeCompare(b.op));
-
-      const perSlot = Math.floor(operators.length / slots.length);
-      const remainder = operators.length % slots.length;
-
-      let opIndex = 0;
-      for (let i = 0; i < slots.length; i++) {
-        const count = perSlot + (i < remainder ? 1 : 0);
-        const missionName = selected.find(s => s.slotIndex === slots[i].slotIndex).mission;
-        for (let j = 0; j < count; j++) {
-          results[missionName].push({ op: operators[opIndex].op, value: operators[opIndex].maxValue });
-          opIndex++;
-        }
-      }
-    }
-  }
-
-  // Sort operators within each mission by value desc, then name asc
-  for (const mission of Object.keys(results)) {
-    results[mission].sort((a, b) => (b.value - a.value) || a.op.localeCompare(b.op));
-  }
-
-  return results;
+  return assignBestOperatorsShared(missions);
 }
 
 function getSelectedSlots(missions) {
@@ -258,52 +188,7 @@ async function sendInitialResponse(interaction, payload) {
 }
 
 function assignSmartBalanceOperators(missions) {
-  const selectedSlots = getSelectedSlots(missions);
-  const results = missions.map(() => []);
-  if (selectedSlots.length === 0) return results;
-
-  const operators = getAllOperatorNames();
-  const quotas = calculateSmartQuotas(selectedSlots, operators.length);
-  const remaining = quotas.slice();
-
-  const operatorProfiles = operators.map(op => {
-    const scores = selectedSlots.map((slot, selectedIndex) => ({
-      selectedIndex,
-      slotIndex: slot.slotIndex,
-      mission: slot.mission,
-      value: (missionData[slot.mission] && missionData[slot.mission][op]) || 0
-    }));
-    const bestValue = scores.reduce((max, score) => Math.max(max, score.value), 0);
-    return { op, bestValue, scores };
-  });
-
-  operatorProfiles.sort((a, b) => (b.bestValue - a.bestValue) || a.op.localeCompare(b.op));
-
-  for (const profile of operatorProfiles) {
-    const rankedScores = profile.scores
-      .slice()
-      .sort((a, b) =>
-        (b.value - a.value) ||
-        (b.slotIndex - a.slotIndex) ||
-        a.mission.localeCompare(b.mission)
-      );
-
-    let target = rankedScores.find(score => remaining[score.selectedIndex] > 0);
-    if (!target) {
-      target = rankedScores[rankedScores.length - 1];
-    }
-
-    if (target) {
-      results[target.slotIndex].push({ op: profile.op, value: target.value });
-      remaining[target.selectedIndex] = Math.max(0, remaining[target.selectedIndex] - 1);
-    }
-  }
-
-  for (const ops of results) {
-    ops.sort((a, b) => (b.value - a.value) || a.op.localeCompare(b.op));
-  }
-
-  return results;
+  return assignSmartBalanceOperatorsShared(missions);
 }
 
 module.exports = {

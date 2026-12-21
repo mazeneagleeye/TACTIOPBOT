@@ -9,11 +9,12 @@
     "prestart": "node scripts/verify-discord-install.js",
     "start": "node index.js",
     "start:discord": "node index.js",
+    "start:whatsapp": "node TACTIOPBOT_WHA/src/index.js",
     "dev:web": "node scripts/start-web-dev.js",
     "fetch-font": "node downloadFont.js",
     "register-commands": "node deploy-commands.js",
     "test:db": "node scripts/test-mongodb.js",
-    "test": "node --test tests/clan-mission.test.js tests/clan-mission-workflow.test.js tests/translations.test.js tests/seasonal-avatar.test.js tests/clan-war.test.js tests/client-ready-event.test.js tests/email-verification.test.js tests/session-crypto.test.js tests/bot-chat.test.js tests/web-db.test.js"
+    "test": "node --test tests/clan-mission.test.js tests/clan-mission-workflow.test.js tests/translations.test.js tests/seasonal-avatar.test.js tests/clan-war.test.js tests/client-ready-event.test.js tests/email-verification.test.js tests/session-crypto.test.js tests/bot-chat.test.js tests/web-db.test.js tests/combined-startup.test.js && node --test --test-concurrency=1 TACTIOPBOT_WHA/test/*.test.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.11",

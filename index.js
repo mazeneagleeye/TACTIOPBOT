@@ -17,6 +17,7 @@ require("dotenv").config();
 const { connectToDatabase, disconnectFromDatabase, getMongoStatus } = require("./db");
 const { createDiscordOAuthRouter } = require("./web/discordOAuth");
 const { handleWorkflowInteraction } = require("./utils/clanMissionWorkflow");
+const { startWhatsAppBridge } = require("./TACTIOPBOT_WHA/integration");
 
 const DISCORD_TOKEN = process.env.DISCORD_TOKEN || process.env.TOKEN;
 
@@ -129,17 +130,13 @@ client.once("clientReady", async () => {
   }
 });
 
-if (!DISCORD_TOKEN) {
-  console.error("❌ Missing DISCORD_TOKEN in environment.");
-  process.exit(1);
-}
-
 // === Express Web Server Setup ===
 const app = express();
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
 const HEARTBEAT_INTERVAL_MS = 30_000;
 let discordWebRouter = null;
 let server = null;
+let whatsappBridgePromise = null;
 
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
@@ -222,37 +219,50 @@ app.get(
   }
 );
 
+whatsappBridgePromise = startWhatsAppBridge(app);
+
+app.get("*", (req, res, next) => {
+  const protectedPath =
+    req.path.startsWith("/auth/") ||
+    req.path.startsWith("/api/") ||
+    req.path.startsWith("/dashboard/") ||
+    req.path === "/profile/complete";
+  if (protectedPath) return next();
+  return res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
 app.use((req, res) => {
   res.status(404).json({ error: "Not Found" });
 });
 let shutdownPromise = null;
 
-async function startServer() {
-  try {
-    const result = await connectToDatabase();
-    discordWebRouter = createDiscordOAuthRouter({ ...result, discordClient: client });
-    console.log("[mongodb] Website database routes are ready.");
+function startServer() {
+  server = app.listen(PORT, "0.0.0.0", () => {
+    const address = server.address();
+    const listeningPort = address && typeof address === "object" ? address.port : PORT;
+    console.log(`🌐 running on http://0.0.0.0:${listeningPort}`);
+  });
 
-    server = app.listen(PORT, "0.0.0.0", () => {
-      console.log(`🌐 running on http://0.0.0.0:${PORT}`);
-    });
-
-    server.on("error", (error) => {
-      if (error.code === "EADDRINUSE") {
-        console.error(`❌ Port ${PORT} is already in use`);
-      } else {
-        console.error(`❌ HTTP server error: ${error.message}`);
-      }
-      process.exit(1);
-    });
-  } catch (error) {
-    const reason = process.env.MONGODB_URI
-      ? `Startup connection check failed (${error?.name || "Error"}: ${error?.message || "unknown"}).`
-      : "Startup connection check failed: MONGODB_URI is not configured.";
-    console.error(`[mongodb] ${reason}`);
-    console.error(`[mongodb] Full error:`, error);
+  server.on("error", (error) => {
+    if (error.code === "EADDRINUSE") {
+      console.error(`❌ Port ${PORT} is already in use`);
+    } else {
+      console.error(`❌ HTTP server error: ${error.message}`);
+    }
     process.exit(1);
-  }
+  });
+
+  connectToDatabase()
+    .then((result) => {
+      discordWebRouter = createDiscordOAuthRouter({ ...result, discordClient: client });
+      console.log("[mongodb] Website database routes are ready.");
+    })
+    .catch((error) => {
+      const reason = process.env.MONGODB_URI
+        ? `Database connection failed (${error?.name || "Error"}: ${error?.message || "unknown"}).`
+        : "Database is not configured; website static routes remain available.";
+      console.error(`[mongodb] ${reason}`);
+    });
 }
 
 startServer();
@@ -300,6 +310,14 @@ function shutdown(signal) {
       await disconnectFromDatabase();
     } catch (error) {
       console.error(`[shutdown] MongoDB cleanup failed (${error?.name || "Error"}).`);
+      failed = true;
+    }
+
+    try {
+      const whatsappBridge = await whatsappBridgePromise;
+      if (whatsappBridge) await whatsappBridge.stop();
+    } catch (error) {
+      console.error(`[shutdown] WhatsApp bridge cleanup failed (${error?.name || "Error"}).`);
       failed = true;
     }
 
@@ -375,4 +393,10 @@ try {
   console.warn('Extra command folder (TACTIAPI) not loaded:', e?.message || e);
 }
 
-client.login(DISCORD_TOKEN);
+if (DISCORD_TOKEN) {
+  client.login(DISCORD_TOKEN).catch((error) => {
+    console.error(`[discord] Login failed (${error?.name || "Error"}).`);
+  });
+} else {
+  console.warn("[discord] DISCORD_TOKEN is not configured; Discord login is disabled.");
+}

@@ -28,19 +28,19 @@ const missionTranslations = {
     ms: "Langkau", ar: "تخطي", id: "Lewati", uk: "Пропустити"
   },
   "Breach": {
-    en: "Breach", ru: "Прорыв", fr: "Brèche", pl: "Wyłom", ko: "돌파",
+    en: "Breach", ru: "Штурм", fr: "Brèche", pl: "Wyłom", ko: "돌파",
     de: "Durchbruch", it: "Breccia", es: "Brecha", "pt-PT": "Rutura", "pt-BR": "Invasão",
     th: "ฝ่าแนว", ja: "突破", tr: "Yarma", "zh-CN": "突破", "zh-TW": "突破",
     ms: "Serbuan", ar: "اختراق", id: "Terobosan", uk: "Прорив"
   },
   "B.S.S": {
-    en: "B.S.S", ru: "Б.С.С", fr: "B.S.S", pl: "B.S.S", ko: "B.S.S",
+    en: "B.S.S", ru: "B.S.S", fr: "B.S.S", pl: "B.S.S", ko: "B.S.S",
     de: "B.S.S", it: "B.S.S", es: "B.S.S", "pt-PT": "B.S.S", "pt-BR": "B.S.S",
     th: "B.S.S", ja: "B.S.S", tr: "B.S.S", "zh-CN": "B.S.S", "zh-TW": "B.S.S",
     ms: "B.S.S", ar: "B.S.S", id: "B.S.S", uk: "B.S.S"
   },
   "Basic Mission": {
-    en: "Basic Mission", ru: "Базовая миссия", fr: "Mission de base", pl: "Misja podstawowa", ko: "기본 임무",
+    en: "Basic Mission", ru: "Базовое задание", fr: "Mission de base", pl: "Misja podstawowa", ko: "기본 임무",
     de: "Grundmission", it: "Missione base", es: "Misión básica", "pt-PT": "Missão básica", "pt-BR": "Missão básica",
     th: "ภารกิจพื้นฐาน", ja: "基本ミッション", tr: "Temel görev", "zh-CN": "基础任务", "zh-TW": "基礎任務",
     ms: "Misi asas", ar: "مهمة أساسية", id: "Misi Dasar", uk: "Базова місія"
@@ -76,7 +76,7 @@ const missionTranslations = {
     ms: "Tukul", ar: "مطرقة", id: "Palu", uk: "Молот"
   },
   "HILDR": {
-    en: "HILDR", ru: "ХИЛДР", fr: "HILDR", pl: "HILDR", ko: "HILDR",
+    en: "HILDR", ru: "HILDR", fr: "HILDR", pl: "HILDR", ko: "HILDR",
     de: "HILDR", it: "HILDR", es: "HILDR", "pt-PT": "HILDR", "pt-BR": "HILDR",
     th: "HILDR", ja: "HILDR", tr: "HILDR", "zh-CN": "HILDR", "zh-TW": "HILDR",
     ms: "HILDR", ar: "HILDR", id: "HILDR", uk: "HILDR"
@@ -94,7 +94,7 @@ const missionTranslations = {
     ms: "Tempatan", ar: "محلي", id: "Lokal", uk: "Місцева"
   },
   "Logistics": {
-    en: "Logistics", ru: "Логистика", fr: "Logistique", pl: "Logistyka", ko: "군수",
+    en: "Logistics", ru: "Доставка", fr: "Logistique", pl: "Logistyka", ko: "군수",
     de: "Logistik", it: "Logistica", es: "Logística", "pt-PT": "Logística", "pt-BR": "Logística",
     th: "โลจิสติกส์", ja: "兵站", tr: "Lojistik", "zh-CN": "后勤", "zh-TW": "後勤",
     ms: "Logistik", ar: "إمداد", id: "Logistik", uk: "Логістика"
@@ -112,7 +112,7 @@ const missionTranslations = {
     ms: "Tinjauan", ar: "استطلاع", id: "Pengintaian", uk: "Розвідка"
   },
   "Showdown": {
-    en: "Showdown", ru: "Решающая схватка", fr: "Affrontement", pl: "Starcie", ko: "결전",
+    en: "Showdown", ru: "Разборка", fr: "Affrontement", pl: "Starcie", ko: "결전",
     de: "Showdown", it: "Resa dei conti", es: "Enfrentamiento", "pt-PT": "Confronto", "pt-BR": "Confronto",
     th: "ดวลตัดสิน", ja: "決戦", tr: "Hesaplaşma", "zh-CN": "决战", "zh-TW": "決戰",
     ms: "Pertarungan akhir", ar: "مواجهة حاسمة", id: "Pertarungan", uk: "Вирішальна сутичка"

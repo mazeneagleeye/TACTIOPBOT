@@ -273,6 +273,43 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function normalizeMissionSlots(missions) {
+  const normalized = (Array.isArray(missions) ? missions : []).map((slot, index) => {
+    if (!slot) return { name: 'Skip', originalName: 'Skip', operators: [], slotIndex: index + 1 };
+
+    const missionName = slot.name || slot.mission || slot.originalName || 'Skip';
+    const operators = (Array.isArray(slot.operators) ? slot.operators : []).map((operator) => {
+      if (typeof operator === 'string') return { name: operator, originalName: operator };
+      const operatorName = operator?.name || operator?.op || operator?.originalName || operator?.displayName;
+      return {
+        ...operator,
+        name: operatorName,
+        originalName: operator?.originalName || operatorName
+      };
+    });
+
+    return {
+      ...slot,
+      name: missionName,
+      originalName: slot.originalName || missionName,
+      displayName: slot.displayName || missionName,
+      operators,
+      slotIndex: Number.isInteger(slot.slotIndex) ? slot.slotIndex : index + 1
+    };
+  });
+
+  while (normalized.length < 8) {
+    normalized.push({
+      name: 'Skip',
+      originalName: 'Skip',
+      operators: [],
+      slotIndex: normalized.length + 1
+    });
+  }
+
+  return normalized;
+}
+
 module.exports = async function generateMissionImage(missions = []) {
   if (!canvasBackendAvailable || !createCanvas || !loadImage) {
     throw new Error('Image rendering backend not available on this host');
@@ -298,7 +335,7 @@ module.exports = async function generateMissionImage(missions = []) {
   });
 
   // Keep all 8 slots; draw skipped as a card with label
-  const allSlots = Array.isArray(missions) ? missions : [];
+  const allSlots = normalizeMissionSlots(missions);
 
   // Compute canvas height dynamically based on all slots
   let estimatedHeight = 140; // header space
