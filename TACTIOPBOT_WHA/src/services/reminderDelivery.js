@@ -27,20 +27,20 @@ function jobId(resetId, phoneNumber) {
 }
 
 /** Create a reminder job if it does not already exist. Returns the existing or new job. */
-async function createJob(resetId, phoneNumber, language, scheduledAt, maxAttempts = DEFAULT_MAX_ATTEMPTS) {
+async function createJob(
+  resetId,
+  phoneNumber,
+  language,
+  scheduledAt,
+  maxAttempts = DEFAULT_MAX_ATTEMPTS,
+  timezone = 'Africa/Cairo'
+) {
   if (!db.isConnected()) return { ok: false, error: 'database_unavailable', job: null };
 
   const key = jobId(resetId, phoneNumber);
   const now = Date.now();
 
   try {
-    const existing = await db.getDb()
-      .collection(COLLECTION)
-      .findOne({ _id: key });
-    if (existing) {
-      return { ok: true, error: null, job: existing };
-    }
-
     const job = {
       _id: key,
       resetId,
@@ -50,6 +50,7 @@ async function createJob(resetId, phoneNumber, language, scheduledAt, maxAttempt
       attempts: 0,
       maxAttempts,
       scheduledAt,
+      timezone,
       claimedAt: null,
       leaseExpiresAt: null,
       providerMessageId: null,
@@ -60,9 +61,20 @@ async function createJob(resetId, phoneNumber, language, scheduledAt, maxAttempt
 
     await db.getDb()
       .collection(COLLECTION)
-      .insertOne(job);
+      .updateOne(
+        { _id: key },
+        { $setOnInsert: job },
+        { upsert: true }
+      );
 
-    return { ok: true, error: null, job };
+    const existing = await db.getDb()
+      .collection(COLLECTION)
+      .findOne({ _id: key });
+    if (!existing) {
+      return { ok: false, error: 'database_error', job: null };
+    }
+
+    return { ok: true, error: null, job: existing };
   } catch (error) {
     logger.error('Reminder job creation failed', {
       error: error && error.name ? error.name : 'unknown',

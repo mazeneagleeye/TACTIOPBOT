@@ -7,9 +7,17 @@
 
 const logger = require('../utils/logger');
 const db = require('../utils/db');
-const { calculateNextReset, formatCairoLocal, getDefaultAnchorUtcMs, getCycleMs } = require('./resetSchedule');
+const {
+  calculateNextReset,
+  formatCairoLocal,
+  getDefaultAnchorUtcMs,
+  getCycleMs,
+  getSettingKey,
+  parseConfig
+} = require('./resetSchedule');
 const { getTemplateConfig } = require('./templateConfig');
 const { isLanguageMapped, getMetaLanguageCode } = require('./templateConfig');
+const { getSetting } = require('./settingsService');
 
 let scheduler = null;
 
@@ -32,28 +40,37 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
   let running = false;
   let shuttingDown = false;
   let lastCreatedResetId = null;
+  let lastSchedule = null;
 
   /**
    * Calculate the next reminder scheduled time from the reset schedule.
    * Returns null if no valid schedule can be determined.
    */
-  function getNextReminderTime() {
-    let anchorUtcMs;
-    let cycleMs;
+  async function getNextReminderTime() {
+    let anchorUtcMs = getDefaultAnchorUtcMs();
+    let cycleMs = getCycleMs();
+    let timezone = 'Africa/Cairo';
 
-    // Try persisted config first, then default.
-    const raw = null; // settings are read asynchronously; this is a sync helper
-    // We use the default anchor/cycle as the source of truth for scheduling.
-    // If an admin has set a custom anchor via !setnextreset, it is persisted
-    // in the settings collection under 'reset_schedule'. The scheduler reads
-    // it asynchronously during job creation.
-    anchorUtcMs = getDefaultAnchorUtcMs();
-    cycleMs = getCycleMs();
+    try {
+      const raw = await getSetting(getSettingKey());
+      const persisted = parseConfig(raw);
+      if (persisted) {
+        anchorUtcMs = persisted.anchorUtcMs;
+        cycleMs = persisted.cycleMs;
+        timezone = persisted.timezone;
+      }
+    } catch (error) {
+      logger.warn('Reminder schedule read failed; using default schedule', {
+        error: error && error.name ? error.name : 'unknown'
+      });
+    }
 
     const nextReset = calculateNextReset(anchorUtcMs, cycleMs, Date.now());
     const reminderTime = nextReset - offsetMs;
 
-    return { nextReset, reminderTime, anchorUtcMs, cycleMs };
+    const schedule = { nextReset, reminderTime, anchorUtcMs, cycleMs, timezone };
+    lastSchedule = schedule;
+    return schedule;
   }
 
   /**
@@ -64,7 +81,7 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
   async function createJobsForNextReset() {
     if (!getAllSubscriptions) return { ok: false, error: 'no_subscription_source' };
 
-    const { nextReset, reminderTime, anchorUtcMs, cycleMs } = getNextReminderTime();
+    const { nextReset, reminderTime, timezone } = await getNextReminderTime();
     const resetId = new Date(nextReset).toISOString();
 
     // Skip if we already created jobs for this reset event.
@@ -89,6 +106,7 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
 
     let created = 0;
     let skipped = 0;
+    let creationFailed = false;
 
     for (const sub of subscriptions) {
       if (!sub || !sub.enabled) {
@@ -97,7 +115,10 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
       }
 
       const phoneNumber = sub.phoneNumber;
-      if (!phoneNumber || typeof phoneNumber !== 'string') {
+      if (
+        typeof phoneNumber !== 'string' ||
+        !/^\+?[0-9]{6,20}$/.test(phoneNumber)
+      ) {
         skipped += 1;
         continue;
       }
@@ -116,10 +137,13 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
         resetId,
         phoneNumber,
         language,
-        reminderTime
+        reminderTime,
+        undefined,
+        timezone
       );
 
       if (!result.ok) {
+        creationFailed = true;
         logger.error('Failed to create reminder job', {
           error: result.error,
           phoneNumber: logger.maskId(phoneNumber)
@@ -135,8 +159,21 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
       }
     }
 
-    lastCreatedResetId = resetId;
-    return { ok: true, error: null, created, skipped, resetId, nextReset, reminderTime };
+    if (!creationFailed) {
+      lastCreatedResetId = resetId;
+    }
+    return {
+      ok: true,
+      error: null,
+      created,
+      skipped,
+      resetId,
+      nextReset,
+      reminderTime,
+      anchorUtcMs: lastSchedule.anchorUtcMs,
+      cycleMs: lastSchedule.cycleMs,
+      timezone
+    };
   }
 
   /**
@@ -172,7 +209,15 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
    * Process a single claimed job: send template, mark sent/failed/skipped.
    */
   async function processSingleJob(job, now) {
-    const { phoneNumber, language, resetId, scheduledAt, attempts, maxAttempts } = job;
+    const {
+      phoneNumber,
+      language,
+      resetId,
+      scheduledAt,
+      attempts,
+      maxAttempts,
+      timezone
+    } = job;
 
     // Check if the job has exceeded max attempts.
     if (attempts >= maxAttempts) {
@@ -206,9 +251,8 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
     }
 
     // Build parameter values.
-    const resetDate = new Date(scheduledAt);
-    const resetDisplay = formatCairoLocal(scheduledAt);
-    const parameters = [resetDisplay, 'reset'];
+    const resetDisplay = formatCairoLocal(scheduledAt, timezone || 'Africa/Cairo');
+    const parameters = [resetDisplay];
 
     // Send template message.
     let sendResult;
@@ -229,8 +273,16 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
       return;
     }
 
-    if (sendResult.accepted) {
-      await delivery.markSent(job._id, sendResult.messageId);
+    if (sendResult.accepted && sendResult.messageId) {
+      const markResult = await delivery.markSent(job._id, sendResult.messageId);
+      if (!markResult.ok) {
+        logger.error('Reminder send accepted but status could not be recorded', {
+          jobId: job._id,
+          phoneNumber: logger.maskId(phoneNumber),
+          error: markResult.error
+        });
+        return;
+      }
       logger.info('Reminder delivered', {
         jobId: job._id,
         phoneNumber: logger.maskId(phoneNumber),
@@ -252,7 +304,10 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
           attempt: attempts
         });
       } else {
-        await delivery.markFailed(job._id, sendResult.reason || 'unknown');
+        await delivery.markFailed(
+          job._id,
+          sendResult.accepted ? 'missing_message_id' : (sendResult.reason || 'unknown')
+        );
         logger.error('Reminder job failed', {
           jobId: job._id,
           phoneNumber: logger.maskId(phoneNumber),
@@ -348,7 +403,7 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
       template: templateConfig.name
     });
 
-    scheduleNextPoll();
+    await poll();
     return true;
   }
 
@@ -378,7 +433,7 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
       template: templateConfig.name,
       pollIntervalMs,
       offsetMinutes,
-      nextReminder: getNextReminderTime()
+      nextReminder: lastSchedule
     };
   }
 

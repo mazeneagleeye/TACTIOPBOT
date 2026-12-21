@@ -27,10 +27,9 @@ test('TEMPLATE_CATEGORY is utility', () => {
   assert.equal(TEMPLATE_CATEGORY, 'utility');
 });
 
-test('TEMPLATE_PARAMETERS has 2 parameters', () => {
-  assert.equal(TEMPLATE_PARAMETERS.length, 2);
+test('TEMPLATE_PARAMETERS has the single template body parameter', () => {
+  assert.equal(TEMPLATE_PARAMETERS.length, 1);
   assert.equal(TEMPLATE_PARAMETERS[0].name, 'reset_datetime');
-  assert.equal(TEMPLATE_PARAMETERS[1].name, 'reminder_type');
 });
 
 test('LANGUAGE_CODE_MAP has 23 entries', () => {
@@ -106,6 +105,13 @@ test('TEMPLATE_BODY_REFERENCE has entries for all 23 Meta codes', () => {
     );
     assert.ok(typeof TEMPLATE_BODY_REFERENCE[code] === 'string');
     assert.ok(TEMPLATE_BODY_REFERENCE[code].length > 0);
+  }
+});
+
+test('template body references contain exactly the one supported parameter', () => {
+  for (const body of Object.values(TEMPLATE_BODY_REFERENCE)) {
+    assert.match(body, /\{\{1\}\}/);
+    assert.doesNotMatch(body, /\{\{2\}\}/);
   }
 });
 

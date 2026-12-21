@@ -25,31 +25,59 @@ async function startWhatsAppBridge(app) {
   });
   app.use(router);
 
-  const dbConnected = await db.connect(config.mongodbUri, config.mongodbDatabase);
+  let stopped = false;
+  let monitorTimer = null;
   let reminderScheduler = null;
-  if (dbConnected) {
-    reminderScheduler = getScheduler(
-      config,
-      client,
-      reminderDelivery,
-      notificationService,
-      notificationService.getAllSubscriptions
-    );
-    await reminderScheduler.start();
+  let connectPromise = null;
+
+  async function connectAndStartScheduler() {
+    if (stopped) return;
+    if (connectPromise) return connectPromise;
+
+    connectPromise = (async () => {
+      const dbConnected = await db.connect(config.mongodbUri, config.mongodbDatabase);
+      if (!dbConnected) {
+        logger.warn('WhatsApp database unavailable; scheduler will retry');
+        return;
+      }
+
+      if (!reminderScheduler) {
+        reminderScheduler = getScheduler(
+          config,
+          client,
+          reminderDelivery,
+          notificationService,
+          notificationService.getAllSubscriptions
+        );
+      }
+      await reminderScheduler.start();
+    })();
+
+    try {
+      await connectPromise;
+    } finally {
+      connectPromise = null;
+    }
   }
+
+  await connectAndStartScheduler();
+  monitorTimer = setInterval(connectAndStartScheduler, 15_000);
+  if (monitorTimer.unref) monitorTimer.unref();
 
   logger.info("WhatsApp bridge mounted", {
     mode: config.mode,
     environment: config.nodeEnv,
     devSimulator: devEnabled,
-    database: dbConnected
+    database: db.isConnected()
   });
 
   return {
     config,
     client,
-    dbConnected,
+    isDatabaseConnected: () => db.isConnected(),
     async stop() {
+      stopped = true;
+      if (monitorTimer) clearInterval(monitorTimer);
       if (reminderScheduler) reminderScheduler.stop();
       await db.close();
     }

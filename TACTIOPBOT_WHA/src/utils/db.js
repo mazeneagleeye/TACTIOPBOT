@@ -33,14 +33,20 @@ async function connect(uri, databaseName) {
     return false;
   }
 
-  if (client) {
-    return connected;
+  if (client && connected) {
+    try {
+      await client.db(databaseName).command({ ping: 1 });
+      return true;
+    } catch (error) {
+      await close();
+    }
   }
 
   client = new MongoClient(uri);
   try {
     await client.connect();
     db = client.db(databaseName);
+    await db.command({ ping: 1 });
     connected = true;
     logger.info('MongoDB connected', { database: databaseName });
     return true;

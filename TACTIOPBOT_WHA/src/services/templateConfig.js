@@ -9,10 +9,8 @@ const TEMPLATE_CATEGORY = 'utility';
 
 // Template parameter definitions (positional, in order).
 // {{1}} = next reset date/time in Cairo local time.
-// {{2}} = reminder type ('reset' or 'approaching').
 const TEMPLATE_PARAMETERS = [
-  { name: 'reset_datetime', type: 'text', example: '30/06/2026 06:00' },
-  { name: 'reminder_type', type: 'text', example: 'reset' }
+  { name: 'reset_datetime', type: 'text', example: '30/06/2026 06:00' }
 ];
 
 // Internal language name → Meta language code mapping.

@@ -32,6 +32,11 @@ function createMockDb() {
           }
         }
       }
+      if (!existing && opts && opts.upsert && update.$setOnInsert) {
+        existing = { ...update.$setOnInsert };
+        store.set(key, existing);
+        return { acknowledged: true, matchedCount: 0, modifiedCount: 1, upsertedCount: 1 };
+      }
       if (!existing) return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
       const merged = { ...existing, ...update.$set };
       if (update.$unset) {
@@ -144,7 +149,8 @@ function resetAllCaches() {
     '../src/services/notificationService',
     '../src/services/whatsappApi',
     '../src/services/templateConfig',
-    '../src/services/resetSchedule'
+    '../src/services/resetSchedule',
+    '../src/services/settingsService'
   ]) {
     delete require.cache[require.resolve(mod)];
   }
@@ -549,6 +555,92 @@ test('scheduler createJobsForNextReset is idempotent across calls', async () => 
   assert.equal(result2.duplicate_skip, true);
 });
 
+test('scheduler retries job creation after a database failure', async () => {
+  resetAllCaches();
+  const mockDb = createMockDb();
+  const modId = require.resolve('../src/utils/db');
+  require.cache[modId] = {
+    id: modId,
+    filename: modId,
+    loaded: true,
+    exports: mockDb
+  };
+
+  const { createScheduler } = require('../src/services/reminderScheduler');
+  const config = {
+    mode: 'cloud',
+    reminderEnabled: true,
+    reminderOffsetMinutes: 0,
+    reminderPollIntervalMinutes: 5
+  };
+  const client = { mode: 'cloud', sendTemplate: async () => ({ accepted: true, messageId: 'x' }) };
+  let attempts = 0;
+  const delivery = {
+    createJob: async () => {
+      attempts += 1;
+      if (attempts === 1) return { ok: false, error: 'database_error', job: null };
+      return { ok: true, error: null, job: { status: 'pending' } };
+    }
+  };
+  const scheduler = createScheduler(
+    config,
+    client,
+    delivery,
+    {},
+    () => [{ phoneNumber: '+15550001111', enabled: true, language: 'English' }]
+  );
+
+  const first = await scheduler.createJobsForNextReset();
+  const second = await scheduler.createJobsForNextReset();
+  assert.equal(first.created, 0);
+  assert.equal(second.created, 1);
+  assert.equal(attempts, 2);
+});
+
+test('scheduler uses persisted reset_schedule timezone and anchor', async () => {
+  resetAllCaches();
+  const mockDb = createMockDb();
+  const modId = require.resolve('../src/utils/db');
+  require.cache[modId] = {
+    id: modId,
+    filename: modId,
+    loaded: true,
+    exports: mockDb
+  };
+
+  const { buildConfig, getCycleMs } = require('../src/services/resetSchedule');
+  const anchorUtcMs = Date.now() - 2 * 60 * 60 * 1000;
+  mockDb.store.set('reset_schedule', {
+    key: 'reset_schedule',
+    value: JSON.stringify(buildConfig(anchorUtcMs, getCycleMs(), 'Africa/Cairo'))
+  });
+
+  const { createScheduler } = require('../src/services/reminderScheduler');
+  const config = {
+    mode: 'cloud',
+    reminderEnabled: true,
+    reminderOffsetMinutes: 0,
+    reminderPollIntervalMinutes: 5
+  };
+  const client = { mode: 'cloud', sendTemplate: async () => ({ accepted: true, messageId: 'x' }) };
+  const delivery = require('../src/services/reminderDelivery');
+  const scheduler = createScheduler(
+    config,
+    client,
+    delivery,
+    {},
+    () => [{ phoneNumber: '+15550001111', enabled: true, language: 'English' }]
+  );
+
+  const result = await scheduler.createJobsForNextReset();
+  assert.equal(result.ok, true);
+  assert.equal(result.created, 1);
+  assert.equal(result.anchorUtcMs, anchorUtcMs);
+  assert.equal(result.timezone, 'Africa/Cairo');
+  const job = mockDb.store.get('reminder:' + result.resetId + ':+15550001111');
+  assert.equal(job.timezone, 'Africa/Cairo');
+});
+
 test('scheduler processDueJobs sends template and marks sent', async () => {
   resetAllCaches();
   const mockDb = createMockDb();
@@ -598,7 +690,8 @@ test('scheduler processDueJobs sends template and marks sent', async () => {
   assert.equal(sentTo, '+15550001111');
   assert.equal(sentTemplate, 'clan_mission_reminder');
   assert.equal(sentLang, 'en');
-  assert.equal(sentParams.length, 2);
+  assert.equal(sentParams.length, 1);
+  assert.match(sentParams[0], /Cairo time|GMT|UTC/i);
 });
 
 test('scheduler processDueJobs marks failed when send rejected', async () => {
@@ -666,6 +759,46 @@ test('scheduler stop works', async () => {
   assert.equal(scheduler.isRunning(), true);
   scheduler.stop();
   assert.equal(scheduler.isRunning(), false);
+});
+
+test('scheduler start immediately polls existing due jobs', async () => {
+  resetAllCaches();
+  const mockDb = createMockDb();
+  const modId = require.resolve('../src/utils/db');
+  require.cache[modId] = {
+    id: modId,
+    filename: modId,
+    loaded: true,
+    exports: mockDb
+  };
+
+  const { createScheduler } = require('../src/services/reminderScheduler');
+  const config = {
+    mode: 'cloud',
+    reminderEnabled: true,
+    reminderOffsetMinutes: 0,
+    reminderPollIntervalMinutes: 5
+  };
+  let sentTo = null;
+  const client = {
+    mode: 'cloud',
+    sendTemplate: async (to) => {
+      sentTo = to;
+      return { accepted: true, messageId: 'msg_immediate' };
+    }
+  };
+  const delivery = require('../src/services/reminderDelivery');
+  const scheduler = createScheduler(config, client, delivery, {}, () => []);
+
+  await delivery.createJob(
+    '2026-06-30T06:00:00Z',
+    '+15550001111',
+    'English',
+    Date.now() - 1000
+  );
+  await scheduler.start();
+  assert.equal(sentTo, '+15550001111');
+  scheduler.stop();
 });
 
 test('scheduler status returns correct shape', () => {

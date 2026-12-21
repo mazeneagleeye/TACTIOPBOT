@@ -70,6 +70,12 @@ test('validateConfig: mock mode needs no credentials', () => {
   assert.equal(validateConfig(loadConfig({})).ok, true);
 });
 
+test('loadConfig parses REMINDER_ENABLED=true and keeps false values disabled', () => {
+  assert.equal(loadConfig({ REMINDER_ENABLED: 'true' }).reminderEnabled, true);
+  assert.equal(loadConfig({ REMINDER_ENABLED: 'false' }).reminderEnabled, false);
+  assert.equal(loadConfig({ REMINDER_ENABLED: 'TRUE' }).reminderEnabled, true);
+});
+
 test('validateConfig: cloud mode reports missing variable NAMES only', () => {
   const result = validateConfig(loadConfig({ WHATSAPP_MODE: 'cloud', NODE_ENV: 'production' }));
   assert.equal(result.ok, false);

@@ -229,6 +229,11 @@ function parseConfig(raw) {
   ) {
     return null;
   }
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: obj.timezone }).format(new Date(0));
+  } catch (error) {
+    return null;
+  }
   return { anchorUtcMs: obj.anchorUtcMs, cycleMs: obj.cycleMs, timezone: obj.timezone };
 }
 

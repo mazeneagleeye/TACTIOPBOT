@@ -26,7 +26,6 @@ TACTIOPBOT: Your clan missions have reset. Next reset: {{1}} (Cairo time).
 ```
 
 - `{{1}}` — Next reset date/time in Cairo local time (e.g. `30/06/2026 06:00`)
-- The second parameter (`{{2}}`) is reserved for reminder type (`reset` or `approaching`) but is not used in the initial version.
 
 ## 2. Required Languages
 
@@ -66,12 +65,11 @@ confirm manually.
 
 ## 3. Template Parameters
 
-The template accepts **2 body parameters** (in this order):
+The template accepts **1 body parameter**:
 
 | Parameter | Example | Description |
 |-----------|---------|-------------|
 | `{{1}}` | `30/06/2026 06:00` | Next reset date/time in Cairo local time |
-| `{{2}}` | `reset` | Reminder type (reserved for future use) |
 
 ## 4. Project Configuration
 
