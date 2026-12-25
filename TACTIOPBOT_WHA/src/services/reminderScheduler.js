@@ -39,7 +39,6 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
   let timer = null;
   let running = false;
   let shuttingDown = false;
-  let lastCreatedResetId = null;
   let lastSchedule = null;
 
   /**
@@ -76,18 +75,14 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
   /**
    * Create reminder jobs for all subscribed users for the next reset event.
    * Idempotent: existing jobs for the same resetId are not duplicated.
-   * Only creates jobs once per resetId (tracked by lastCreatedResetId).
+   * Uses the database's idempotency key so new subscriptions can be added
+   * without duplicating existing jobs.
    */
   async function createJobsForNextReset() {
     if (!getAllSubscriptions) return { ok: false, error: 'no_subscription_source' };
 
     const { nextReset, reminderTime, timezone } = await getNextReminderTime();
     const resetId = new Date(nextReset).toISOString();
-
-    // Skip if we already created jobs for this reset event.
-    if (lastCreatedResetId === resetId) {
-      return { ok: true, error: null, created: 0, skipped: 0, resetId, nextReset, reminderTime, duplicate_skip: true };
-    }
 
     let subscriptions;
     try {
@@ -100,7 +95,6 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
     }
 
     if (!Array.isArray(subscriptions) || subscriptions.length === 0) {
-      lastCreatedResetId = resetId;
       return { ok: true, error: null, created: 0, skipped: 0, resetId, nextReset, reminderTime };
     }
 
@@ -152,16 +146,13 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
         continue;
       }
 
-      if (result.job && result.job.status === 'pending') {
+      if (result.created) {
         created += 1;
       } else {
         skipped += 1;
       }
     }
 
-    if (!creationFailed) {
-      lastCreatedResetId = resetId;
-    }
     return {
       ok: true,
       error: null,
@@ -170,6 +161,7 @@ function createScheduler(config, whatsAppClient, delivery, notificationService, 
       resetId,
       nextReset,
       reminderTime,
+      duplicate_skip: !creationFailed && created === 0,
       anchorUtcMs: lastSchedule.anchorUtcMs,
       cycleMs: lastSchedule.cycleMs,
       timezone

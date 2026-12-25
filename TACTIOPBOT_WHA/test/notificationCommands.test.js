@@ -8,6 +8,7 @@ function resetCache() {
   delete require.cache[require.resolve('../src/commands/editcmnotif')];
   delete require.cache[require.resolve('../src/commands/deletecmnotif')];
   delete require.cache[require.resolve('../src/commands/reminderstatus')];
+  delete require.cache[require.resolve('../src/services/reminderScheduler')];
 }
 
 function mockNotificationService(impl) {
@@ -38,6 +39,26 @@ test('setcmnotif creates a new subscription', async () => {
   const result = await run({ from: SUBSCRIBER_A, text: '!setcmnotif', args: '' });
   assert.ok(result.includes('Subscribed to Clan Mission notifications'));
   assert.ok(result.includes('not yet active'));
+});
+
+test('setcmnotif reports a running scheduler without claiming template approval', async () => {
+  resetCache();
+  mockNotificationService({
+    getSubscription: async () => null,
+    setSubscription: async () => true
+  });
+  const schedulerModId = require.resolve('../src/services/reminderScheduler');
+  require.cache[schedulerModId] = {
+    id: schedulerModId,
+    filename: schedulerModId,
+    loaded: true,
+    exports: { getSchedulerStatus: () => ({ running: true }) }
+  };
+  const { run } = require('../src/commands/setcmnotif');
+  const result = await run({ from: SUBSCRIBER_A, text: '!setcmnotif', args: '' });
+  assert.ok(result.includes('scheduler is running'));
+  assert.ok(result.includes('not verified'));
+  assert.doesNotMatch(result, /automatic delivery is active/i);
 });
 
 test('setcmnotif rejects when sender identity is missing', async () => {

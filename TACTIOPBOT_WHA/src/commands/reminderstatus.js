@@ -36,12 +36,16 @@ module.exports = {
       lines.push(`Language: ${subscription.language || 'English'}`);
     }
 
+    const schedulerStatus = getSchedulerStatus();
     lines.push('');
-    lines.push(lang.deliveryNotActive);
+    if (schedulerStatus && schedulerStatus.running) {
+      lines.push('Automatic delivery scheduler is running. Meta template approval status is not verified by this bot; verify it in Meta Business Manager.');
+    } else {
+      lines.push(lang.deliveryNotActive);
+    }
 
     // Admin-only scheduler status.
     if (adminNumbers && Array.isArray(adminNumbers) && adminNumbers.includes(sender)) {
-      const schedulerStatus = getSchedulerStatus();
       const statsResult = await getDeliveryStats();
 
       lines.push('');

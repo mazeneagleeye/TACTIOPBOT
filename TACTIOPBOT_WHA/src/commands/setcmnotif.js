@@ -1,9 +1,16 @@
 // Subscribe the verified WhatsApp sender to Clan Mission notifications.
 // Stores per-user subscription in the existing TACTIOPBOT_WHA.settings collection.
-// No scheduler or automatic outbound delivery is active in this chapter.
-
 const { getSubscription, setSubscription } = require('../services/notificationService');
 const { isSupportedLanguage, getLanguage, getSupportedLanguages } = require('../services/notificationLanguages');
+const { getSchedulerStatus } = require('../services/reminderScheduler');
+
+function getDeliveryStatusMessage(language) {
+  const status = getSchedulerStatus();
+  if (status && status.running) {
+    return 'Automatic delivery scheduler is running. Meta template approval status is not verified by this bot; verify it in Meta Business Manager.';
+  }
+  return getLanguage(language).deliveryNotActive;
+}
 
 function parseSetArgs(args) {
   const result = { enabled: true, language: null };
@@ -54,7 +61,7 @@ module.exports = {
     const existing = await getSubscription(sender);
     if (existing) {
       const lang = getLanguage(existing.language || 'English');
-      return `${lang.subscribed}\n${lang.languageCurrent.replace('English', existing.language || 'English')}\n${lang.deliveryNotActive}`;
+      return `${lang.subscribed}\n${lang.languageCurrent.replace('English', existing.language || 'English')}\n${getDeliveryStatusMessage(existing.language || 'English')}`;
     }
 
     const saved = await setSubscription(sender, {
@@ -71,7 +78,7 @@ module.exports = {
       lang.subscribed,
       parsed.enabled ? lang.subscribedEnabled : lang.subscribedDisabled,
       lang.languageCurrent.replace('English', parsed.language || 'English'),
-      lang.deliveryNotActive
+      getDeliveryStatusMessage(parsed.language || 'English')
     ].join('\n');
   }
 };

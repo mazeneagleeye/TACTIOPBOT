@@ -59,7 +59,7 @@ async function createJob(
       updatedAt: now
     };
 
-    await db.getDb()
+    const result = await db.getDb()
       .collection(COLLECTION)
       .updateOne(
         { _id: key },
@@ -74,7 +74,12 @@ async function createJob(
       return { ok: false, error: 'database_error', job: null };
     }
 
-    return { ok: true, error: null, job: existing };
+    return {
+      ok: true,
+      error: null,
+      created: result && result.upsertedCount === 1,
+      job: existing
+    };
   } catch (error) {
     logger.error('Reminder job creation failed', {
       error: error && error.name ? error.name : 'unknown',

@@ -29,7 +29,7 @@ TACTIOPBOT: Your clan missions have reset. Next reset: {{1}} (Cairo time).
 
 ## 2. Required Languages
 
-Submit the template for approval in **all 22 Meta language codes** below:
+Submit the template for approval in **all 23 Meta language codes** below:
 
 | Internal Name | Meta Language Code | Status |
 |---------------|-------------------|--------|
@@ -128,7 +128,7 @@ REMINDER_POLL_INTERVAL_MINUTES=5
 - If MongoDB is disconnected, the scheduler does not start
 - No plain-text fallback: if a template is unavailable, delivery is skipped
 
-## 8. Template Text Reference (All 22 Languages)
+## 8. Template Text Reference (All 23 Languages)
 
 These are the reference translations stored in code. Submit these exact strings
 to Meta for each language:

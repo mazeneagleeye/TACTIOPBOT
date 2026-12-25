@@ -555,6 +555,44 @@ test('scheduler createJobsForNextReset is idempotent across calls', async () => 
   assert.equal(result2.duplicate_skip, true);
 });
 
+test('scheduler creates jobs for a subscription added after an empty poll', async () => {
+  resetAllCaches();
+  const mockDb = createMockDb();
+  const modId = require.resolve('../src/utils/db');
+  require.cache[modId] = {
+    id: modId,
+    filename: modId,
+    loaded: true,
+    exports: mockDb
+  };
+
+  const { createScheduler } = require('../src/services/reminderScheduler');
+  const config = {
+    mode: 'cloud',
+    reminderEnabled: true,
+    reminderOffsetMinutes: 0,
+    reminderPollIntervalMinutes: 5
+  };
+  const client = { mode: 'cloud', sendTemplate: async () => ({ accepted: true, messageId: 'x' }) };
+  const delivery = require('../src/services/reminderDelivery');
+  const subscriptions = [];
+  const scheduler = createScheduler(
+    config,
+    client,
+    delivery,
+    {},
+    () => subscriptions
+  );
+
+  const emptyResult = await scheduler.createJobsForNextReset();
+  assert.equal(emptyResult.created, 0);
+
+  subscriptions.push({ phoneNumber: '+15550001111', enabled: true, language: 'English' });
+  const subscribedResult = await scheduler.createJobsForNextReset();
+  assert.equal(subscribedResult.created, 1);
+  assert.equal(subscribedResult.duplicate_skip, false);
+});
+
 test('scheduler retries job creation after a database failure', async () => {
   resetAllCaches();
   const mockDb = createMockDb();
@@ -579,7 +617,7 @@ test('scheduler retries job creation after a database failure', async () => {
     createJob: async () => {
       attempts += 1;
       if (attempts === 1) return { ok: false, error: 'database_error', job: null };
-      return { ok: true, error: null, job: { status: 'pending' } };
+      return { ok: true, error: null, created: true, job: { status: 'pending' } };
     }
   };
   const scheduler = createScheduler(
