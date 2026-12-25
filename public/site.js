@@ -205,3 +205,44 @@ if (musicPlayer) {
     }
   });
 }
+
+const musicTrack = document.querySelector("#music-track");
+const musicAudio = document.querySelector("#music-audio");
+const musicStatus = document.querySelector("#music-status");
+
+function setMusicTrack(trackValue) {
+  if (!musicAudio || !musicStatus) return;
+
+  const track = String(trackValue || "").match(/^([1-9])$/)?.[1];
+  if (!track) {
+    musicStatus.textContent = "Choose a valid track.";
+    return;
+  }
+
+  musicAudio.src = `/media/music/music${track}.mp4`;
+  musicAudio.load();
+  musicStatus.textContent = `Track ${track.padStart(2, "0")} selected. Press play.`;
+}
+
+if (musicTrack && musicAudio && musicStatus) {
+  musicTrack.addEventListener("change", () => {
+    setMusicTrack(musicTrack.value);
+  });
+
+  musicAudio.addEventListener("playing", () => {
+    const track = String(musicTrack.value).padStart(2, "0");
+    musicStatus.textContent = `Playing Track ${track}.`;
+  });
+
+  musicAudio.addEventListener("pause", () => {
+    if (musicAudio.currentTime > 0 && !musicAudio.ended) {
+      musicStatus.textContent = "Playback paused.";
+    }
+  });
+
+  musicAudio.addEventListener("error", () => {
+    musicStatus.textContent = "This track could not be loaded. Please try another track.";
+  });
+
+  setMusicTrack(musicTrack.value);
+}
