@@ -54,7 +54,12 @@ module.exports = {
   name: 'missions',
   description: 'Show optimized operator placement for up to eight missions',
   async handler(ctx) {
-    const missions = parseArgs(getCommandText(ctx)).slice(0, 8);
+    const input = getCommandText(ctx);
+    if (!input) {
+      const { startMissions } = require('../utils/interactive');
+      return startMissions(ctx);
+    }
+    const missions = parseArgs(input).slice(0, 8);
     if (!missions.length) return ctx.reply('You must pick at least one mission.');
     if (missions.some((mission) => !missionData[mission])) {
       return ctx.reply('Invalid mission option. Use exact mission names as quoted arguments.');

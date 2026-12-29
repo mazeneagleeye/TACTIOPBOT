@@ -15,6 +15,34 @@ const deleteCmNotifCommand = require('./commands/deletecmnotif');
 const { registerErrorHandler } = require('./events/error');
 const { connectToDatabase, disconnectFromDatabase } = require('../db');
 const { createReminderScheduler } = require('./utils/reminderScheduler');
+const { handleCallback } = require('./utils/interactive');
+
+const ENGLISH_COMMANDS = [
+  { command: 'start', description: 'Confirm the Telegram bot is online' },
+  { command: 'clanmission', description: 'Interactively choose missions and generate operator placement' },
+  { command: 'missions', description: 'Interactively choose missions and show optimized placement' },
+  { command: 'nextreset', description: 'Show the next Clan Mission reset time' },
+  { command: 'reminderstatus', description: 'Show Clan Mission notification settings' },
+  { command: 'setcmnotif', description: 'Configure Clan Mission notifications for this chat' },
+  { command: 'editcmnotif', description: 'Edit this chat notification settings' },
+  { command: 'deletecmnotif', description: 'Delete this chat notification settings' }
+];
+
+const ARABIC_COMMANDS = [
+  { command: 'start', description: 'تأكيد أن بوت تلغرام يعمل' },
+  { command: 'clanmission', description: 'اختيار المهام وإنشاء توزيع المشغلين' },
+  { command: 'missions', description: 'اختيار المهام وعرض التوزيع الأمثل' },
+  { command: 'nextreset', description: 'عرض وقت إعادة تعيين مهام العشيرة القادم' },
+  { command: 'reminderstatus', description: 'عرض إعدادات إشعارات مهام العشيرة' },
+  { command: 'setcmnotif', description: 'إعداد إشعارات مهام العشيرة لهذه المحادثة' },
+  { command: 'editcmnotif', description: 'تعديل إعدادات إشعارات هذه المحادثة' },
+  { command: 'deletecmnotif', description: 'حذف إعدادات إشعارات هذه المحادثة' }
+];
+
+async function registerNativeCommands(bot) {
+  await bot.telegram.setMyCommands(ENGLISH_COMMANDS);
+  await bot.telegram.setMyCommands(ARABIC_COMMANDS, { language_code: 'ar' });
+}
 
 function createTelegramBot(config, TelegrafImpl = Telegraf) {
   const validation = validateConfig(config);
@@ -37,6 +65,7 @@ function createTelegramBot(config, TelegrafImpl = Telegraf) {
     deleteCmNotifCommand
   ].forEach((command) => registry.register(command));
   registry.registerAll(bot);
+  bot.on('callback_query', handleCallback);
   registerErrorHandler(bot);
 
   return { bot, registry };
@@ -67,6 +96,8 @@ async function start() {
 
   await bot.telegram.getMe();
   logger.info('Telegram API connection successful');
+  await registerNativeCommands(bot);
+  logger.info('Telegram native command menu registered');
 
   const launchPromise = bot.launch({ dropPendingUpdates: true });
   launchPromise.catch((error) => {
@@ -91,5 +122,8 @@ if (require.main === module) {
 
 module.exports = {
   createTelegramBot,
-  start
+  start,
+  ENGLISH_COMMANDS,
+  ARABIC_COMMANDS,
+  registerNativeCommands
 };

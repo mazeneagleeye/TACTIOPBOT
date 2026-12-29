@@ -65,6 +65,10 @@ module.exports = {
   name: 'clanmission',
   description: 'Pick missions and get best operator placement',
   async handler(ctx) {
+    if (!getCommandText(ctx)) {
+      const { startClanMission } = require('../utils/interactive');
+      return startClanMission(ctx);
+    }
     const parsed = parseMissionArgs(getCommandText(ctx));
     const validMission = (mission) => mission === 'Skip' || Boolean(missionData[mission]);
     if (parsed.missions.some((mission) => !validMission(mission))) {

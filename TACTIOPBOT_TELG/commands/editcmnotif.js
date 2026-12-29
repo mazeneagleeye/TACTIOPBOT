@@ -28,6 +28,10 @@ module.exports = {
   name: 'editcmnotif',
   description: 'Edit this Telegram chat Clan Mission notification configuration',
   async handler(ctx) {
+    if (!getCommandText(ctx)) {
+      const { startEditNotification } = require('../utils/interactive');
+      return startEditNotification(ctx);
+    }
     const targetId = getTargetId(ctx);
     if (!targetId) return ctx.reply('Unable to identify this Telegram chat.');
     const options = parseOptions(getCommandText(ctx));

@@ -56,6 +56,11 @@ The tests use a mocked Telegraf interaction and do not send Telegram messages.
 The module is isolated from Discord and WhatsApp startup behavior. Its `/start`
 command is the initial smoke-test command.
 
+The Telegram native command menu is registered at startup in English and Arabic.
+`/clanmission` and `/missions` start inline mission-selection workflows with
+language, slot, mission, mode, Back, Cancel, and Generate controls. Notification
+commands use inline enable/disable, language, and confirmation choices.
+
 ## Discord command parity
 
 Telegram supports the Discord command set through Telegram-compatible argument
