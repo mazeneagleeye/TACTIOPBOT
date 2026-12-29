@@ -31,6 +31,11 @@ node TACTIOPBOT_TELG/index.js
 
 Stop with `Ctrl+C`. The bot handles `SIGINT` and `SIGTERM` and stops Telegraf cleanly.
 
+For the Altare/combined deployment, run `npm start` from the repository root.
+The root supervisor starts Discord and Telegram together, forwards shutdown
+signals, and restarts either process after an unexpected exit. Discord retains
+the existing HTTP server and WhatsApp bridge.
+
 ## Tests
 
 ```powershell

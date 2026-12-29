@@ -7,7 +7,7 @@
   },
   "scripts": {
     "prestart": "node scripts/verify-discord-install.js",
-    "start": "node index.js",
+    "start": "node scripts/start-platforms.js",
     "start:discord": "node index.js",
     "start:whatsapp": "node TACTIOPBOT_WHA/src/index.js",
     "start:telegram": "node TACTIOPBOT_TELG/index.js",

@@ -65,10 +65,19 @@ async function start() {
   process.once('SIGINT', () => shutdown('SIGINT'));
   process.once('SIGTERM', () => shutdown('SIGTERM'));
 
-  await bot.launch({ dropPendingUpdates: true });
+  await bot.telegram.getMe();
+  logger.info('Telegram API connection successful');
+
+  const launchPromise = bot.launch({ dropPendingUpdates: true });
+  launchPromise.catch((error) => {
+    logger.error('Telegram polling failed', {
+      error: error && error.name ? error.name : 'unknown'
+    });
+    process.exitCode = 1;
+  });
   reminderScheduler.start();
-  logger.info('Telegram bot started');
-  return { bot, shutdown };
+  logger.info('Telegram bot startup successful');
+  return { bot, shutdown, launchPromise };
 }
 
 if (require.main === module) {
