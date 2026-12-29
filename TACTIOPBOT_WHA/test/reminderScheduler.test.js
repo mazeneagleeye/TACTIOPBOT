@@ -770,6 +770,51 @@ test('scheduler processDueJobs marks failed when send rejected', async () => {
   assert.equal(doc.failureCategory, 'permission_denied');
 });
 
+test('scheduler does not mark a job sent when the API response lacks a message id', async () => {
+  resetAllCaches();
+  const mockDb = createMockDb();
+  const modId = require.resolve('../src/utils/db');
+  require.cache[modId] = {
+    id: modId,
+    filename: modId,
+    loaded: true,
+    exports: mockDb
+  };
+
+  const { createScheduler } = require('../src/services/reminderScheduler');
+  const config = {
+    mode: 'cloud',
+    reminderEnabled: true,
+    reminderOffsetMinutes: 0,
+    reminderPollIntervalMinutes: 5
+  };
+  const client = {
+    mode: 'cloud',
+    sendTemplate: async () => ({ accepted: true })
+  };
+  const delivery = require('../src/services/reminderDelivery');
+  const scheduler = createScheduler(
+    config,
+    client,
+    delivery,
+    {},
+    () => []
+  );
+
+  await delivery.createJob(
+    '2026-06-30T06:00:00Z',
+    '+15550001111',
+    'English',
+    Date.now() - 1000
+  );
+  await scheduler.processDueJobs();
+
+  const doc = mockDb.store.get('reminder:2026-06-30T06:00:00Z:+15550001111');
+  assert.equal(doc.status, 'failed');
+  assert.equal(doc.failureCategory, 'missing_message_id');
+  assert.equal(doc.providerMessageId, null);
+});
+
 test('scheduler stop works', async () => {
   resetAllCaches();
   const mockDb = createMockDb();

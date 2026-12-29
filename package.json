@@ -10,6 +10,8 @@
     "start": "node index.js",
     "start:discord": "node index.js",
     "start:whatsapp": "node TACTIOPBOT_WHA/src/index.js",
+    "start:telegram": "node TACTIOPBOT_TELG/index.js",
+    "test:telegram": "node --test TACTIOPBOT_TELG/test/*.test.js",
     "dev:web": "node scripts/start-web-dev.js",
     "fetch-font": "node downloadFont.js",
     "register-commands": "node deploy-commands.js",
@@ -30,6 +32,7 @@
     "express-session": "^1.19.0",
     "google-auth-library": "^10.3.0",
     "mongodb": "^6.21.0",
-    "nodemailer": "^10.3.1"
+    "nodemailer": "^10.3.1",
+    "telegraf": "^4.16.3"
   }
 }

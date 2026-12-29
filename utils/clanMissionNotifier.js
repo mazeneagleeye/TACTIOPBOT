@@ -82,8 +82,60 @@ async function getGuildConfig(guildId) {
 
 async function getAllGuildConfigs() {
   const collection = await getSettingsCollection();
-  const documents = await collection.find({}).toArray();
+  const documents = await collection
+    .find({
+      $or: [
+        { platform: { $exists: false } },
+        { platform: 'discord' }
+      ]
+    })
+    .toArray();
   return documents.map(withoutMongoId);
+}
+
+function platformKey(platform, targetId) {
+  return `${platform}:${String(targetId)}`;
+}
+
+async function getPlatformConfig(platform, targetId) {
+  const collection = await getSettingsCollection();
+  const document = await collection.findOne({ _id: platformKey(platform, targetId) });
+  return withoutMongoId(document);
+}
+
+async function getAllPlatformConfigs(platform) {
+  const collection = await getSettingsCollection();
+  const documents = await collection.find({ platform }).toArray();
+  return documents.map(withoutMongoId);
+}
+
+async function setPlatformConfig(platform, targetId, config) {
+  const collection = await getSettingsCollection();
+  const normalizedTargetId = String(targetId);
+  const document = {
+    ...config,
+    platform,
+    targetId: normalizedTargetId,
+    channelId: normalizedTargetId
+  };
+  const result = await collection.updateOne(
+    { _id: platformKey(platform, normalizedTargetId) },
+    { $set: document },
+    { upsert: true }
+  );
+
+  if (!result.acknowledged || (result.matchedCount !== 1 && result.upsertedCount !== 1)) {
+    throw new Error(`MongoDB did not confirm saving ${platform} notification settings.`);
+  }
+}
+
+async function deletePlatformConfig(platform, targetId) {
+  const collection = await getSettingsCollection();
+  const result = await collection.deleteOne({ _id: platformKey(platform, targetId) });
+  if (!result.acknowledged) {
+    throw new Error(`MongoDB did not confirm deleting ${platform} notification settings.`);
+  }
+  return result.deletedCount === 1;
 }
 
 async function setGuildConfig(guildId, config) {
@@ -190,6 +242,10 @@ module.exports = {
   formatResetDate,
   getGuildConfig,
   getAllGuildConfigs,
+  getPlatformConfig,
+  getAllPlatformConfigs,
+  setPlatformConfig,
+  deletePlatformConfig,
   setGuildConfig,
   updateGuildNextReset,
   claimGuildNotification,
